@@ -165,7 +165,8 @@ jobs(id, kind, site_id, params_json, status[queued|running|done|failed], log, cr
                             -- params_json ohne Klartext-Secrets
 inventory(site_id, kind[core|plugin|theme], slug, version, new_version, checked_at)  -- new_version leer = aktuell
 audit_log(id, user_id, action, target, ip, ts)
-vulns(id, site_id, package_slug, installed_version, fixed_in, severity, cvss, title, ref_url, checked_at)
+vulns(id, kind, slug, version, fixed_in, title, rating, score, url, notice, checked_at)  -- Sites ergeben sich aus inventory
+hardening(site_id, no_file_edit, no_web_cron, checked_at)
 settings(key, value)        -- ACME-Mail, ACME-CA, Backup-Zeit, Aufbewahrung, Admin-Domain, Wordfence-API-Key (verschlüsselt), …
 ```
 
@@ -181,7 +182,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Bei einem Fehler rollt der Job zurück, soweit das sinnvoll ist (Regel für das Anlegen siehe 7.3).
 - Schlägt ein Backup vor Update, Live-Schalten oder Löschen fehl, bricht die Aktion ab.
 - WP-Cron läuft **außerhalb** der Queue, mit eigenem Timeout, pro Site nie parallel; er pausiert bei Restore, Update und Live-Schalten. Auf Staging läuft kein Cron.
-- Scheduler (Goroutine): tägliches Backup (Standard 03:00), Lücken-Check (04:00), tägliche Prüfung auf Core-, Plugin- und Theme-Updates (Ergebnis in `updates`), WP-Cron jede 5 Minuten, Zertifikatsprüfung täglich und `restic forget --prune` wöchentlich.
+- Scheduler (Goroutine): tägliches Backup (Standard 03:00), Prüfung auf Core-, Plugin- und Theme-Updates (04:00, Ergebnis in `inventory`), Lücken-Check (05:00, nach der Update-Prüfung), WP-Cron jede 5 Minuten, Zertifikatsprüfung täglich und `restic forget --prune` wöchentlich.
 
 ## 7. Phase 1 – Umfang und Abnahmekriterien
 
@@ -274,6 +275,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 ### 7.10 Sicherheit
 - **Lücken-Check täglich:** WordPress-Kern sowie installierte Plugin- und Theme-Versionen aller Sites gegen Wordfence Intelligence v3 abgleichen. Der kostenlose API-Key ist eine Einstellung (verschlüsselt); der Feed wird einmal täglich geladen und lokal abgeglichen (Rate-Limits und Quellenangabe beachten; API-Details zu testen). Ergebnis in `vulns`, Kachel in der Übersicht, Update-Button direkt in der Liste.
 - Härtungsstatus anzeigen, gesperrte IPs (fail2ban) anzeigen.
+- Stand der Umsetzung: Scanner-Feed (`/api/intelligence/v3/vulnerabilities/scanner`, `Authorization: Bearer`). Annahme: Die Feldnamen entsprechen dem Datenmodell der wordfence-cli; auf dem Test-VPS zu bestätigen. Ein unbekanntes Format gilt als Fehler, nie als „keine Lücken“. Der API-Schlüssel wird auf der Seite „Sicherheit“ eingetragen. Die Übersicht zeigt noch nichts davon.
 
 ### 7.11 Datenbank und Adminer
 - Tab „Datenbank“ pro Site mit Name, Benutzer, Größe, SQL-Dump herunterladen und „In Adminer öffnen“.

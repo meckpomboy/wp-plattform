@@ -27,6 +27,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
 	"github.com/meckpomboy/wp-plattform/internal/packages"
+	"github.com/meckpomboy/wp-plattform/internal/security"
 	"github.com/meckpomboy/wp-plattform/internal/sites"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 	"github.com/meckpomboy/wp-plattform/internal/web"
@@ -124,6 +125,8 @@ func siteOptions(cfg config.Config) sites.Options {
 		CheckCert:    sites.CheckCert(cfg.ACMEStaging),
 		CheckSite:    sites.CheckSite,
 		ReadCert:     sites.ReadCert,
+		Feed:         security.Download,
+		Banned:       security.Banned,
 		DataDir:      cfg.DataDir,
 		EnvFile:      cfg.EnvFile,
 	}
@@ -134,6 +137,8 @@ func siteOptions(cfg config.Config) sites.Options {
 		o.Docker = docker.Fake{}
 		o.CheckDNS = func(context.Context, string, []string) error { return nil }
 		o.CheckCert = func(context.Context, string) error { return nil }
+		o.Banned = func(context.Context, string) ([]string, error) { return nil, nil }
+		o.Feed = func(context.Context, string, string) error { return errors.New("im Entwicklungsmodus kein Feed") }
 		o.ReadCert = func(context.Context, string) (*x509.Certificate, error) {
 			return nil, errors.New("im Entwicklungsmodus nicht lesbar")
 		}
@@ -166,7 +171,8 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	options.Library = &packages.Library{DB: st.DB, Dir: filepath.Join(cfg.DataDir, "packages"), Exists: packages.ExistsAtWPOrg,
 		Search: packages.SearchWPOrg}
 	manager := sites.New(st, box, queue, options)
-	plan = append(plan, jobs.Daily{Kind: sites.CheckUpdatesJob, Hour: 5},
+	plan = append(plan, jobs.Daily{Kind: sites.CheckUpdatesJob, Hour: 4},
+		jobs.Daily{Kind: sites.SecurityJob, Hour: 5},
 		jobs.Daily{Kind: sites.CheckCertsJob, Hour: 6})
 	if manager.BackupsEnabled() {
 		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, Hour: 3})

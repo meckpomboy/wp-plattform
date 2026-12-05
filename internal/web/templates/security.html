@@ -1,0 +1,46 @@
+{{define "content"}}
+<div class="actions"><h1>Sicherheit</h1>
+  <form method="post" action="/sicherheit/pruefen"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Jetzt prüfen</button></form></div>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<section>
+  <h2>Bekannte Lücken</h2>
+  {{if not .HasAPIKey}}<p class="alert bad">Ohne Wordfence-API-Schlüssel wird nicht auf Lücken geprüft.</p>{{end}}
+  {{if .Vulns}}<table>
+    <thead><tr><th scope="col">Site</th><th scope="col">Paket</th><th scope="col">Lücke</th><th scope="col">Behoben in</th></tr></thead>
+    <tbody>{{range .Vulns}}<tr>
+      <td><a class="dom" href="/sites/{{.SiteID}}">{{.Domain}}</a></td>
+      <td><span class="dom">{{.Slug}}</span> <span class="mut">{{.Version}}</span></td>
+      <td>{{if .Rating}}<span class="tag bad">{{.Rating}}{{if .Score}} {{.Score}}{{end}}</span> {{end}}{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td>
+      <td>{{if .FixedIn}}{{.FixedIn}}{{else}}<span class="mut">noch keine Version</span>{{end}}
+        {{if .Update}}<form method="post" action="/updates"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="item" value="{{.Key}}"><button class="btn" type="submit" aria-label="{{.Slug}} aktualisieren">Aktualisieren …</button></form>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table>{{else if .HasAPIKey}}<p class="mut">Keine bekannten Lücken beim letzten Abgleich. Geprüft werden die Versionen der letzten Update-Prüfung.</p>{{end}}
+  <p class="mut">Daten: <a href="https://www.wordfence.com/threat-intel/" target="_blank" rel="noopener noreferrer">Wordfence Intelligence</a>.{{range .Notices}} {{.}}{{end}}</p>
+</section>
+<section>
+  <h2>Härtung</h2>
+  <p class="mut">Für alle Sites gilt: kein PHP in uploads, Sicherheits-Header, xmlrpc.php gesperrt.</p>
+  {{if .Hardening}}<table>
+    <thead><tr><th scope="col">Site</th><th scope="col">Datei-Editor gesperrt</th><th scope="col">WP-Cron durch Aufrufe aus</th><th scope="col">Stand</th></tr></thead>
+    <tbody>{{range .Hardening}}<tr><td><a class="dom" href="/sites/{{.SiteID}}">{{.Domain}}</a></td>
+      <td>{{if .NoFileEdit}}<span class="tag done">ja</span>{{else}}<span class="tag bad">nein</span>{{end}}</td>
+      <td>{{if .NoWebCron}}<span class="tag done">ja</span>{{else}}<span class="tag bad">nein</span>{{end}}</td>
+      <td class="mut">{{.Checked.Format "02.01. 15:04"}}</td></tr>{{end}}</tbody>
+  </table>{{else}}<p class="mut">Noch nicht gelesen.</p>{{end}}
+</section>
+<section>
+  <h2>Gesperrte Adressen</h2>
+  <table><tbody>{{range .Jails}}<tr><td>{{if eq .Name "sshd"}}SSH{{else}}WordPress-Anmeldung{{end}}</td>
+    <td>{{if .Failed}}<span class="tag bad">fail2ban nicht erreichbar</span>{{else if .IPs}}{{range .IPs}}<div class="dom">{{.}}</div>{{end}}{{else}}<span class="mut">keine</span>{{end}}</td></tr>{{end}}</tbody></table>
+</section>
+<section>
+  <h2>Wordfence-API-Schlüssel</h2>
+  <p class="mut">Kostenlos im Konto bei wordfence.com unter „Integrations“. {{if .HasAPIKey}}Ein Schlüssel ist hinterlegt; er wird nicht angezeigt.{{end}}</p>
+  <form class="narrow" method="post" action="/sicherheit/schluessel">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="key">{{if .HasAPIKey}}Neuer Schlüssel{{else}}Schlüssel{{end}}</label><input id="key" type="password" name="key" autocomplete="off" spellcheck="false"></div>
+    <button class="btn p" type="submit">Speichern</button>
+    {{if .HasAPIKey}}<button class="btn" type="submit" name="remove" value="1">Schlüssel entfernen</button>{{end}}
+  </form>
+</section>
+{{end}}

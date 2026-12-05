@@ -18,6 +18,7 @@ Vorhanden:
 - Paket-Bibliothek (eigene ZIPs und Suche bei wordpress.org) und Vorlagen für neue Sites
 - Staging mit Passwortschutz; Live-Schalten wahlweise nur Dateien oder alles
 - Geschützte Testkopie auf beliebiger Domain
+- Lücken-Prüfung (Wordfence Intelligence), Härtungsstatus und gesperrte Adressen
 - SSL-Übersicht mit Ablaufwarnung, erneutem Anfordern und eigenen Zertifikaten
 - Seite „Updates“ über alle Sites, Sperre gegen Passwort-Raten an `wp-login.php` (fail2ban)
 
@@ -25,7 +26,7 @@ In Arbeit:
 
 - Installationsskript `deploy/install.sh` für Ubuntu 24.04 (wird auf einem Test-VPS erprobt)
 
-Geplant: Sicherheitsprüfungen und Datenbank-Werkzeug. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
+Geplant: Datenbank-Werkzeug. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
 
 ## Technik
 

@@ -63,7 +63,8 @@ func newEnv(t *testing.T) *env {
 		Search: func(context.Context, string, string) ([]packages.Hit, error) {
 			return []packages.Hit{{Slug: "contact-form-7", Name: "<script>x</script>", Installs: 5}}, nil
 		}}
-	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}, Library: library, DataDir: t.TempDir()})
+	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}, Library: library, DataDir: t.TempDir(),
+		Banned: func(context.Context, string) ([]string, error) { return []string{"203.0.113.7"}, nil }})
 	app, err := New(config.Config{Origin: origin}, e.svc, e.queue, manager)
 	if err != nil {
 		t.Fatal(err)
@@ -348,4 +349,21 @@ func TestStagingRoutesAreProtected(t *testing.T) {
 	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
 	e.expect(e.do("POST", "/sites/1/staging/push", origin, nil), 403, "")
 	e.expect(e.do("POST", "/sites/99/staging", origin, url.Values{"csrf": {e.csrf("/sites")}}), 404, "")
+}
+
+func TestSecurityPage(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("GET", "/sicherheit", "", nil), 303, "/login")
+	e.expect(e.do("POST", "/sicherheit/schluessel", origin, nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/sicherheit/schluessel", origin, nil), 403, "")
+	token := e.csrf("/sicherheit")
+	const key = "secret-wordfence-key-123456"
+	e.expect(e.do("POST", "/sicherheit/schluessel", origin, url.Values{"csrf": {token}, "key": {"a b"}}), 422, "")
+	e.expect(e.do("POST", "/sicherheit/schluessel", origin, url.Values{"csrf": {token}, "key": {key}}), 303, "/sicherheit")
+	body := e.do("GET", "/sicherheit", "", nil).Body.String()
+	if strings.Contains(body, key) || !strings.Contains(body, "203.0.113.7") || !strings.Contains(body, "Ein Schlüssel ist hinterlegt") {
+		t.Fatal("page shows the key or misses data")
+	}
 }

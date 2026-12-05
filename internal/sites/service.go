@@ -44,6 +44,8 @@ type Options struct {
 	DataDir      string        // dumps and temporary restores
 	EnvFile      string        // saved with the panel backup
 	Library      *packages.Library
+	Feed         func(ctx context.Context, key, file string) error // downloads the vulnerability feed
+	Banned       func(ctx context.Context, jail string) ([]string, error)
 }
 
 // Service manages the sites.
@@ -80,6 +82,7 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	q.Register(CloneJob, "Live → Staging klonen", svc.forSite(svc.clone))
 	q.Register(PushJob, "Staging → Live schalten", svc.forSite(svc.push))
 	q.Register(CopyJob, "Testkopie anlegen", svc.forSite(svc.copy))
+	q.Register(SecurityJob, "Sicherheit prüfen", svc.checkSecurity)
 	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
 	return svc
 }

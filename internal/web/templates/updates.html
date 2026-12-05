@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="actions"><h1>Updates</h1>
   <form method="post" action="/updates/check"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Jetzt prüfen</button></form></div>
-<p class="mut">Eine Zeile pro Paket, über alle Sites. Geprüft wird täglich um 05:00. Vorher läuft je Site ein Backup, danach ein Prüfaufruf.</p>
+<p class="mut">Eine Zeile pro Paket, über alle Sites. Geprüft wird täglich um 04:00. Vorher läuft je Site ein Backup, danach ein Prüfaufruf.</p>
 {{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
 {{if not .BackupsEnabled}}<p class="alert bad">Ohne Backup-Ziel sind Updates gesperrt.</p>{{end}}
 {{if .Updates}}
