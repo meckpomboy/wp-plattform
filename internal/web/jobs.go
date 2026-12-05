@@ -45,6 +45,12 @@ func (s *Server) recent(w http.ResponseWriter, r *http.Request, limit int, name,
 	for _, j := range list {
 		p.Jobs = append(p.Jobs, view(j))
 	}
+	if name == "dashboard" {
+		if p.Sites, err = s.sites.List(r.Context()); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, http.StatusOK, name, p)
 }
 
@@ -89,7 +95,8 @@ func (s *Server) jobDetail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.render(w, r, http.StatusOK, "job", page{Title: "Aufgabe #" + strconv.FormatInt(j.ID, 10), Job: &v})
+	s.render(w, r, http.StatusOK, "job", page{Title: "Aufgabe #" + strconv.FormatInt(j.ID, 10), Job: &v,
+		HasPassword: s.sites.HasPassword(j.ID)})
 }
 
 func (s *Server) jobLog(w http.ResponseWriter, r *http.Request) {

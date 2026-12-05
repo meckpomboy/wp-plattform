@@ -1,0 +1,170 @@
+// Package sites creates and deletes WordPress sites.
+package sites
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/meckpomboy/wp-plattform/internal/caddy"
+	"github.com/meckpomboy/wp-plattform/internal/crypto"
+	"github.com/meckpomboy/wp-plattform/internal/docker"
+	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/mariadb"
+	"github.com/meckpomboy/wp-plattform/internal/store"
+)
+
+// Job kinds.
+const (
+	CreateJob = "site-create"
+	DeleteJob = "site-delete"
+	CertJob   = "site-cert"
+)
+
+// ErrBusy is returned while a job for the site is still waiting or running.
+var ErrBusy = errors.New("site has a pending job")
+
+// Options are the external dependencies of the service.
+type Options struct {
+	Docker       docker.Runner
+	PasswordFile string // MariaDB root password
+	Caddy        caddy.Settings
+	CheckDNS     func(ctx context.Context, adminDomain string, domains []string) error
+	CheckCert    func(ctx context.Context, domain string) error
+}
+
+// Service manages the sites.
+type Service struct {
+	Options
+	db    *sql.DB
+	box   *crypto.Box
+	queue *jobs.Queue
+	maria mariadb.Client
+
+	caddyMu sync.Mutex
+	mu      sync.Mutex
+	// WordPress admin passwords exist only here: by site until installed, by job until shown.
+	pending map[int64]string
+	ready   map[int64]string
+}
+
+// New creates the service and registers its job kinds.
+func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
+	svc := &Service{Options: o, db: s.DB, box: box, queue: q,
+		maria:   mariadb.Client{Docker: o.Docker, PasswordFile: o.PasswordFile},
+		pending: map[int64]string{}, ready: map[int64]string{},
+	}
+	q.Register(CreateJob, "Site anlegen", svc.forSite(svc.create))
+	q.Register(DeleteJob, "Site löschen", svc.forSite(svc.remove))
+	q.Register(CertJob, "Zertifikat prüfen", svc.forSite(svc.certificate))
+	return svc
+}
+
+type params struct {
+	Site   int64  `json:"site"`
+	Domain string `json:"domain"`
+}
+
+// List returns all sites ordered by domain.
+func (s *Service) List(ctx context.Context) ([]Site, error) { return query(ctx, s.db, "") }
+
+// Get returns one site.
+func (s *Service) Get(ctx context.Context, id int64) (Site, error) {
+	all, err := query(ctx, s.db, "WHERE id = ?", id)
+	if err != nil {
+		return Site{}, err
+	}
+	if len(all) == 0 {
+		return Site{}, ErrNotFound
+	}
+	return all[0], nil
+}
+
+// Create validates the input, stores the site and queues its installation.
+// It returns the job id.
+func (s *Service) Create(ctx context.Context, in Input) (int64, error) {
+	if err := in.validate(); err != nil {
+		return 0, err
+	}
+	site, err := insert(ctx, s.db, s.Caddy.AdminDomain, in, time.Now())
+	if err != nil {
+		return 0, err
+	}
+	sealed := s.box.Seal([]byte(randomHex(24)), crypto.AAD("sites", "db_pass_enc", site.ID))
+	if _, err := s.db.ExecContext(ctx, "UPDATE sites SET db_pass_enc = ? WHERE id = ?", sealed, site.ID); err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	s.pending[site.ID] = rand.Text()
+	s.mu.Unlock()
+	return s.enqueue(ctx, CreateJob, site)
+}
+
+// Delete queues the removal of a site.
+func (s *Service) Delete(ctx context.Context, id int64) (int64, error) {
+	return s.queueFor(ctx, id, DeleteJob)
+}
+
+// RetryCert queues another certificate check.
+func (s *Service) RetryCert(ctx context.Context, id int64) (int64, error) {
+	return s.queueFor(ctx, id, CertJob)
+}
+
+// Busy reports whether a job for the site is waiting or running.
+func (s *Service) Busy(ctx context.Context, site Site) (bool, error) {
+	job, err := s.queue.Get(ctx, site.JobID)
+	if errors.Is(err, jobs.ErrNotFound) {
+		return false, nil
+	}
+	return job.Status == jobs.Queued || job.Status == jobs.Running, err
+}
+
+func (s *Service) queueFor(ctx context.Context, id int64, kind string) (int64, error) {
+	site, err := s.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	busy, err := s.Busy(ctx, site)
+	if err != nil {
+		return 0, err
+	}
+	if busy {
+		return 0, ErrBusy
+	}
+	return s.enqueue(ctx, kind, site)
+}
+
+func (s *Service) enqueue(ctx context.Context, kind string, site Site) (int64, error) {
+	job, err := s.queue.Enqueue(ctx, kind, params{Site: site.ID, Domain: site.Domain})
+	if err != nil {
+		return 0, err
+	}
+	_, err = s.db.ExecContext(ctx, "UPDATE sites SET job_id = ? WHERE id = ?", job, site.ID)
+	return job, err
+}
+
+// HasPassword reports whether the admin password of a job can still be shown.
+func (s *Service) HasPassword(job int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ready[job] != ""
+}
+
+// TakePassword returns the admin password once and forgets it.
+func (s *Service) TakePassword(job int64) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.ready[job]
+	delete(s.ready, job)
+	return p
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}

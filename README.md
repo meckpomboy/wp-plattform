@@ -2,7 +2,7 @@
 
 Schlankes, selbst gehostetes Panel zur Verwaltung von WordPress- und WooCommerce-Sites auf **einem** Ubuntu-Server. Bedienungsvorbild ist Plesk, die Leitlinien sind: benutzerfreundlich, zuverlässig, sicher, wenig bewegliche Teile.
 
-> **Status: in Entwicklung, noch nicht für den Produktivbetrieb.** Das Panel kann derzeit noch keine Sites anlegen.
+> **Status: in Entwicklung, noch nicht für den Produktivbetrieb.** Sites anlegen und löschen ist neu und wird auf einem Test-VPS erprobt; Backups gibt es noch nicht.
 
 ## Stand
 
@@ -11,12 +11,13 @@ Vorhanden:
 - Anmeldung mit Passwort und TOTP (2FA), Sitzungen, CSRF-Schutz, Begrenzung der Anmeldeversuche
 - Verschlüsselte Ablage von Geheimnissen in SQLite (AES-256-GCM)
 - Aufgaben-System mit Warteschlange, Live-Protokoll und täglicher Panel-Wartung
+- WordPress-Sites anlegen und löschen (eigener Container, Netz und Datenbank je Site, HTTPS über Caddy)
 
 In Arbeit:
 
 - Installationsskript `deploy/install.sh` für Ubuntu 24.04 (wird auf einem Test-VPS erprobt, noch ohne Backup-Einrichtung)
 
-Geplant: Sites und Domains, SSL, Paket-Bibliothek und Vorlagen, Updates, Staging, WordPress-Benutzer, Backups. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
+Geplant: SSL-Verwaltung, Paket-Bibliothek und Vorlagen, Updates, Staging, WordPress-Benutzer, Backups. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
 
 ## Technik
 

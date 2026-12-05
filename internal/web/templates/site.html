@@ -1,0 +1,24 @@
+{{define "content"}}
+<div class="actions"><h1 class="dom">{{.Site.Domain}}</h1>{{if eq .Site.Status "active"}}<a class="btn" href="https://{{.Site.Domain}}/wp-admin/" target="_blank" rel="noopener noreferrer">WP-Admin öffnen</a>{{end}}</div>
+<p>{{template "sitestate" .Site}} · <span class="mut">{{.Site.Title}} · PHP {{.Site.PHPVersion}} · {{.Site.MemLimit}} MB · Admin {{.Site.AdminUser}}</span></p>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if .Busy}}<p><a href="/jobs/{{.Site.JobID}}">Für diese Site läuft eine Aufgabe</a></p>{{else}}
+{{if .Site.CertError}}
+<section>
+  <h2>Zertifikat</h2>
+  <p class="alert bad">{{.Site.CertError}}</p>
+  <form method="post" action="/sites/{{.Site.ID}}/cert"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Erneut prüfen</button></form>
+</section>
+{{end}}
+<section>
+  <h2>Site löschen</h2>
+  <p>Container, Dateien, Datenbank und Route werden entfernt. <b>Es gibt noch keine Backups: Das lässt sich nicht rückgängig machen.</b></p>
+  <form class="narrow" method="post" action="/sites/{{.Site.ID}}/delete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="domain">Zur Bestätigung <span class="dom">{{.Site.Domain}}</span> eintippen</label><input id="domain" name="domain" required autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+    <div class="f"><label for="code">Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn danger" type="submit">Endgültig löschen</button>
+  </form>
+</section>
+{{end}}
+{{end}}

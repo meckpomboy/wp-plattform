@@ -1,6 +1,12 @@
 {{define "content"}}
 <div class="actions"><h1>{{.Title}}: {{.Job.Title}}</h1><a href="/jobs">Alle Aufgaben</a></div>
 <p><span class="tag {{.Job.Class}}">{{.Job.State}}</span> · <span class="mut">angelegt {{.Job.Started}}{{if .Job.Ahead}} · {{.Job.Ahead}} Aufgabe(n) davor{{end}}</span></p>
+{{if .HasPassword}}
+<form method="post" action="/jobs/{{.Job.ID}}/password">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="btn p" type="submit">Admin-Passwort einmalig anzeigen</button>
+</form>
+{{end}}
 <section>
   <h2>Protokoll</h2>
   <p class="alert bad" id="joberror" role="alert" hidden>Protokoll kann nicht geladen werden. Bitte die Seite neu laden.</p>

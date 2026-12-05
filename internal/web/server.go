@@ -17,6 +17,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/auth"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/sites"
 )
 
 //go:embed templates/*.html
@@ -51,6 +52,14 @@ type page struct {
 	Nav                            []NavItem
 	Jobs                           []jobView
 	Job                            *jobView
+
+	Sites       []sites.Site
+	Site        *sites.Site
+	Form        sites.Input
+	PHPVersions []string
+	Busy        bool
+	HasPassword bool
+	Password    string
 }
 
 type ctxKey struct{}
@@ -60,14 +69,15 @@ type Server struct {
 	cfg   config.Config
 	auth  *auth.Service
 	jobs  *jobs.Queue
+	sites *sites.Service
 	pages map[string]*template.Template
 }
 
 // New parses the templates and returns the server.
-func New(cfg config.Config, a *auth.Service, q *jobs.Queue) (*Server, error) {
-	s := &Server{cfg: cfg, auth: a, jobs: q, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job"} {
-		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/"+name+".html")
+func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
+	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password"} {
+		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -94,8 +104,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /jobs/{id}", s.jobDetail)
 	mux.HandleFunc("GET /jobs/{id}/log", s.jobLog)
 	mux.HandleFunc("POST /jobs/maintenance", s.startMaintenance)
+	mux.HandleFunc("POST /jobs/{id}/password", s.jobPassword)
+	mux.HandleFunc("GET /sites", s.siteList)
+	mux.HandleFunc("GET /sites/new", s.siteForm)
+	mux.HandleFunc("POST /sites", s.siteCreate)
+	mux.HandleFunc("GET /sites/{id}", s.siteDetail)
+	mux.HandleFunc("POST /sites/{id}/delete", s.siteDelete)
+	mux.HandleFunc("POST /sites/{id}/cert", s.siteCert)
 	for _, item := range nav[1:] {
-		if item.Path == "/jobs" {
+		if item.Path == "/jobs" || item.Path == "/sites" {
 			continue
 		}
 		mux.HandleFunc("GET "+item.Path, func(w http.ResponseWriter, r *http.Request) {
@@ -282,8 +299,10 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.CSRF = sess.CSRF
 		if sess.MFADone {
 			p.User, p.Nav, p.Path = sess.Username, nav, r.URL.Path
-			if strings.HasPrefix(p.Path, "/jobs/") {
-				p.Path = "/jobs"
+			for _, section := range []string{"/jobs", "/sites"} {
+				if strings.HasPrefix(p.Path, section+"/") {
+					p.Path = section
+				}
 			}
 		}
 	}

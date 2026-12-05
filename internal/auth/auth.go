@@ -235,6 +235,29 @@ func (s *Service) SecondFactor(ctx context.Context, ip string, pending Session, 
 	return s.newSession(ctx, pending.UserID, true, ip)
 }
 
+// Confirm asks for a fresh TOTP code before a sensitive action and records it.
+// It shares the rate limit with the login.
+func (s *Service) Confirm(ctx context.Context, ip string, sess Session, code, action, target string) error {
+	attempt, err := s.reserve(ctx, ip)
+	if err != nil {
+		return err
+	}
+	s.delay(ctx, sess.Username)
+	if err := s.VerifyTOTP(ctx, sess.UserID, code); err != nil {
+		if errors.Is(err, ErrInvalid) {
+			s.countFailure(sess.Username, true)
+		}
+		return err
+	}
+	s.countFailure(sess.Username, false)
+	if err := s.release(ctx, attempt); err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, "INSERT INTO audit_log (user_id, action, target, ip, ts) VALUES (?, ?, ?, ?, ?)",
+		sess.UserID, action, target, ip, s.Now().Unix())
+	return err
+}
+
 // VerifyTOTP accepts a code for the previous, current or next time step, each step only once.
 func (s *Service) VerifyTOTP(ctx context.Context, userID int64, code string) error {
 	if !codeRe.MatchString(code) {

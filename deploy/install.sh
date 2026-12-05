@@ -163,11 +163,12 @@ docker run --rm -e CGO_ENABLED=0 \
   go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$revision" -o /out/wpp ./cmd/wpp
 
 log "Panel service"
+getent ahosts "$admin_domain" >/dev/null || printf 'WARNING: %s does not resolve yet; no certificate until it points here.\n' "$admin_domain"
 (
   umask 077
-  printf 'WPP_ADMIN_DOMAIN=%s\nWPP_ACME_EMAIL=%s\n' "$admin_domain" "$acme_email" > "$ENV_FILE.new"
+  printf 'WPP_ADMIN_DOMAIN=%s\nWPP_ACME_EMAIL=%s\nWPP_ACME_STAGING=%s\n' "$admin_domain" "$acme_email" "$ACME_STAGING" > "$ENV_FILE.new"
   # Keep any other settings that were added by hand.
-  [[ ! -f $ENV_FILE ]] || grep -vE '^WPP_(ADMIN_DOMAIN|ACME_EMAIL)=' "$ENV_FILE" >> "$ENV_FILE.new" || true
+  [[ ! -f $ENV_FILE ]] || grep -vE '^WPP_(ADMIN_DOMAIN|ACME_EMAIL|ACME_STAGING)=' "$ENV_FILE" >> "$ENV_FILE.new" || true
   mv "$ENV_FILE.new" "$ENV_FILE"
 )
 install -m 0644 "$SRC_DIR/wpp.service" /etc/systemd/system/wpp.service
@@ -182,29 +183,8 @@ fi
 install -m 0755 "$build_dir/wpp" /usr/local/bin/wpp
 rm -rf "$build_dir"
 systemctl enable --now wpp.service
+# On start the panel loads the Caddy configuration with all routes.
 
-log "Caddy route for $admin_domain"
-getent ahosts "$admin_domain" >/dev/null || printf 'WARNING: %s does not resolve yet; no certificate until it points here.\n' "$admin_domain"
-acme_ca=""
-((ACME_STAGING)) && acme_ca="acme_ca https://acme-staging-v02.api.letsencrypt.org/directory"
-# Interim configuration; the panel generates the full one once it manages sites.
-cat > "$APP_DIR/caddy/panel.caddyfile" <<CADDY
-{
-	admin unix//run/wpp/caddy/admin.sock
-	email $acme_email
-	$acme_ca
-}
-
-$admin_domain {
-	reverse_proxy 127.0.0.1:8090
-}
-CADDY
-for ((i = 0; i < 30; i++)); do
-  [[ -S /run/wpp/caddy/admin.sock ]] && break
-  sleep 1
-done
-docker exec -i caddy caddy reload --config - --adapter caddyfile \
-  --address unix//run/wpp/caddy/admin.sock < "$APP_DIR/caddy/panel.caddyfile"
 curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8090/login ||
   die "panel did not start; see: journalctl -u wpp"
 

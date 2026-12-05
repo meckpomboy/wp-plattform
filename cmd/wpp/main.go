@@ -18,9 +18,12 @@ import (
 	"time"
 
 	"github.com/meckpomboy/wp-plattform/internal/auth"
+	"github.com/meckpomboy/wp-plattform/internal/caddy"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
+	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/sites"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 	"github.com/meckpomboy/wp-plattform/internal/web"
 	"golang.org/x/term"
@@ -60,7 +63,7 @@ func run(args []string) error {
 
 	switch args[0] {
 	case "serve":
-		return serve(cfg, st, auth.New(st, box))
+		return serve(cfg, st, box)
 	case "user":
 		return addUser(auth.New(st, box), args[2])
 	default:
@@ -107,9 +110,44 @@ func newQueue(st *store.Store, a *auth.Service) (*jobs.Queue, []jobs.Daily) {
 	return q, []jobs.Daily{{Kind: web.MaintenanceJob, Hour: 2, Minute: 30}}
 }
 
-func serve(cfg config.Config, st *store.Store, a *auth.Service) error {
+// siteOptions wires the real server tools, or fakes in development mode.
+func siteOptions(cfg config.Config) sites.Options {
+	o := sites.Options{
+		Docker:       docker.CLI{},
+		PasswordFile: cfg.DBPassFile,
+		Caddy:        caddy.Settings{AdminDomain: cfg.AdminDomain, ACMEEmail: cfg.ACMEEmail, ACMEStaging: cfg.ACMEStaging},
+		CheckDNS:     sites.CheckDNS,
+		CheckCert:    sites.CheckCert(cfg.ACMEStaging),
+	}
+	if cfg.Dev {
+		o.Docker = docker.Fake{}
+		o.CheckDNS = func(context.Context, string, []string) error { return nil }
+		o.CheckCert = func(context.Context, string) error { return nil }
+	}
+	return o
+}
+
+// reconcile retries until Caddy is reachable, for example right after a reboot.
+func reconcile(ctx context.Context, s *sites.Service) {
+	for {
+		err := s.Reconcile(ctx)
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+		log.Printf("reconcile: %v", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(15 * time.Second):
+		}
+	}
+}
+
+func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
+	a := auth.New(st, box)
 	queue, plan := newQueue(st, a)
-	app, err := web.New(cfg, a, queue)
+	manager := sites.New(st, box, queue, siteOptions(cfg))
+	app, err := web.New(cfg, a, queue, manager)
 	if err != nil {
 		return err
 	}
@@ -136,6 +174,7 @@ func serve(cfg config.Config, st *store.Store, a *auth.Service) error {
 	go func() { done <- srv.ListenAndServe() }()
 	wg.Go(func() { queue.Work(background) })
 	wg.Go(func() { queue.Schedule(background, plan) })
+	wg.Go(func() { reconcile(background, manager) })
 	log.Printf("listening on http://%s (origin %s)", config.Listen, cfg.Origin)
 
 	select {

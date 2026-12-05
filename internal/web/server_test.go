@@ -14,7 +14,9 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/auth"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
+	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/sites"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 	"github.com/pquerna/otp/totp"
 )
@@ -55,7 +57,8 @@ func newEnv(t *testing.T) *env {
 	e.secret = key.Secret()
 	e.queue = jobs.New(st)
 	e.queue.Register(MaintenanceJob, "Panel-Wartung", func(context.Context, *jobs.Run) error { return nil })
-	app, err := New(config.Config{Origin: origin}, e.svc, e.queue)
+	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}})
+	app, err := New(config.Config{Origin: origin}, e.svc, e.queue, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,4 +233,26 @@ func TestClientIP(t *testing.T) {
 	if got := clientIP(r); got != "192.0.2.9" {
 		t.Fatalf("direct client must not set its ip: %s", got)
 	}
+}
+
+func TestSiteCreateAndDeleteNeedConfirmation(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("POST", "/sites", origin, nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	token := e.csrf("/sites/new")
+	form := url.Values{"domain": {"Shop.Example.com."}, "title": {"Shop"}, "admin_user": {"chef"},
+		"admin_email": {"chef@example.com"}, "mem": {"512"}, "php": {"8.4"}}
+	e.expect(e.do("POST", "/sites", origin, form), 403, "")
+	form.Set("csrf", token)
+	e.expect(e.do("POST", "/sites", origin, form), 303, "/jobs/1")
+	e.expect(e.do("POST", "/sites", origin, form), 422, "") // domain is taken
+
+	del := url.Values{"csrf": {token}, "domain": {"other.example.com"}, "code": {"000000"}}
+	e.expect(e.do("POST", "/sites/1/delete", origin, del), 422, "")
+	del.Set("domain", "shop.example.com")
+	e.expect(e.do("POST", "/sites/1/delete", origin, del), 401, "")
+	e.now = e.now.Add(time.Minute) // the login used the current TOTP step
+	del.Set("code", e.code())
+	e.expect(e.do("POST", "/sites/1/delete", origin, del), 409, "") // creation is still queued
 }

@@ -1,8 +1,8 @@
 {{define "content"}}
 <h1>Übersicht</h1>
 <section>
-  <h2>Noch keine Sites</h2>
-  <p class="mut">Das Anlegen von Sites folgt in einem späteren Ausbauschritt.</p>
+  <div class="actions"><h2>Sites</h2><a href="/sites/new">+ Neue Site</a></div>
+  {{template "sitetable" .Sites}}
 </section>
 <section>
   <h2>Letzte Aufgaben</h2>

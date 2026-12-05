@@ -1,0 +1,19 @@
+{{define "sitetable"}}
+{{if .}}
+<table>
+  <thead><tr><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">PHP</th></tr></thead>
+  <tbody>
+  {{range .}}<tr><td><a class="dom" href="/sites/{{.ID}}">{{.Domain}}</a></td><td>{{template "sitestate" .}}</td><td>{{.PHPVersion}}</td></tr>
+  {{end}}</tbody>
+</table>
+{{else}}
+<p class="mut">Noch keine Sites.</p>
+{{end}}
+{{end}}
+{{define "sitestate"}}
+{{- if eq .Status "failed"}}<span class="tag bad">Fehlgeschlagen</span>
+{{- else if eq .Status "creating"}}<span class="tag running">Wird angelegt</span>
+{{- else if eq .Status "deleting"}}<span class="tag running">Wird gelöscht</span>
+{{- else if .CertError}}<span class="tag bad">Zertifikat prüfen</span>
+{{- else}}<span class="tag done">Läuft</span>{{end -}}
+{{end}}
