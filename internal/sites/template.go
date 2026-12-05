@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/meckpomboy/wp-plattform/internal/docker"
+	"github.com/meckpomboy/wp-plattform/internal/jobs"
 	"github.com/meckpomboy/wp-plattform/internal/packages"
 )
 
@@ -231,7 +232,7 @@ func parseCommands(text string) ([][]string, error) {
 }
 
 // applyTemplate sets up a freshly installed site. Any error rolls the site back.
-func (s *Service) applyTemplate(ctx context.Context, site Site) error {
+func (s *Service) applyTemplate(ctx context.Context, r *jobs.Run, site Site) error {
 	if site.TemplateID == 0 {
 		return nil
 	}
@@ -271,17 +272,24 @@ func (s *Service) applyTemplate(ctx context.Context, site Site) error {
 		optional("post", "delete", "1", "2", "3", "--force")
 		optional("plugin", "delete", "akismet", "hello")
 	}
-	woo := false
-	for _, p := range t.Packages {
-		woo = woo || p.Kind == packages.Plugin && p.Slug == "woocommerce"
-		if err := s.installPackage(ctx, site, p.Package, p.Activate); err != nil {
+	wanted := t.Packages
+	if t.WooCommerce && !slices.ContainsFunc(wanted, func(p TemplatePackage) bool {
+		return p.Kind == packages.Plugin && p.Slug == "woocommerce"
+	}) {
+		// First, because other packages often depend on it.
+		woo := TemplatePackage{Activate: true}
+		woo.Kind, woo.Source, woo.Slug = packages.Plugin, packages.WPOrg, "woocommerce"
+		wanted = append([]TemplatePackage{woo}, wanted...)
+	}
+	for _, p := range wanted {
+		output, err := s.installPackage(ctx, site, p.Package, p.Activate)
+		if err != nil {
 			return fmt.Errorf("Paket %s: %w", p.Slug, err)
 		}
-	}
-	if t.WooCommerce && !woo {
-		if err := wp("plugin", "install", "woocommerce", "--activate"); err != nil {
-			return err
+		if err := s.verifyPackage(ctx, site, p); err != nil {
+			return fmt.Errorf("%w. WP-CLI meldete: %s", err, tail(output))
 		}
+		r.Note("Paket installiert: " + p.Slug)
 	}
 	if t.Locale != "en_US" {
 		optional("language", "plugin", "install", "--all", t.Locale)
@@ -308,21 +316,52 @@ func (s *Service) applyTemplate(ctx context.Context, site Site) error {
 			return fmt.Errorf("wp %s: %w", strings.Join(args, " "), err)
 		}
 	}
+	for _, p := range wanted {
+		if err := s.verifyPackage(ctx, site, p); err != nil {
+			return fmt.Errorf("nach Anwenden der Vorlage: %w", err)
+		}
+	}
 	return nil
+}
+
+// verifyPackage asks WordPress whether the package is there: "wp ... install
+// --activate" can report success although the activation failed.
+func (s *Service) verifyPackage(ctx context.Context, site Site, p TemplatePackage) error {
+	installed, err := s.extensions(ctx, site, p.Kind)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(installed, func(e Extension) bool { return e.Name == p.Slug })
+	switch {
+	case i < 0:
+		return fmt.Errorf("%s wurde nicht installiert", p.Slug)
+	case p.Activate && installed[i].Status != "active" && installed[i].Status != "parent":
+		return fmt.Errorf("%s ist installiert, lässt sich aber nicht aktivieren", p.Slug)
+	}
+	return nil
+}
+
+// tail keeps the end of a command output for an error message.
+func tail(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > 600 {
+		s = strings.ToValidUTF8(s[len(s)-600:], "")
+	}
+	return s
 }
 
 // installPackage installs a library package. An own ZIP is streamed into the
 // container, so the file stays readable for root only on the host.
-func (s *Service) installPackage(ctx context.Context, site Site, p packages.Package, activate bool) error {
+func (s *Service) installPackage(ctx context.Context, site Site, p packages.Package, activate bool) (string, error) {
 	source := p.Slug
 	if p.Source == packages.Zip {
 		file, err := s.Library.Latest(ctx, p.ID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		f, err := packages.Open(file)
 		if err != nil {
-			return err
+			return "", err
 		}
 		defer f.Close()
 		source = "/tmp/wpp-" + p.Slug + ".zip"
@@ -330,7 +369,7 @@ func (s *Service) installPackage(ctx context.Context, site Site, p packages.Pack
 			Args:  []string{"exec", "-i", "-u", "www-data", site.container(), "tee", source},
 			Input: f, Output: io.Discard, Timeout: 5 * time.Minute,
 		}); err != nil {
-			return err
+			return "", err
 		}
 		defer s.run(context.WithoutCancel(ctx), "exec", "-u", "www-data", site.container(), "rm", "-f", source)
 	}
@@ -338,8 +377,7 @@ func (s *Service) installPackage(ctx context.Context, site Site, p packages.Pack
 	if activate {
 		args = append(args, "--activate")
 	}
-	_, err := s.wp(ctx, site, "", args...)
-	return err
+	return s.wp(ctx, site, "", args...)
 }
 
 // RunCron runs due WordPress events every five minutes, one site after another.

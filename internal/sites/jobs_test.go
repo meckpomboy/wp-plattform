@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,7 @@ import (
 // recorder is a fake server that can fail on one command.
 type recorder struct {
 	failOn string
+	broken string // package that "installs" without being there afterwards
 	calls  []docker.Cmd
 }
 
@@ -28,6 +30,16 @@ func (r *recorder) Run(ctx context.Context, c docker.Cmd) (string, error) {
 	if r.failOn != "" && strings.Contains(strings.Join(c.Args, " "), r.failOn) {
 		// a tool that echoes its input must not leak it into the job log
 		return "", errors.New("boom " + c.Stdin)
+	}
+	if i := slices.Index(c.Args, "wp"); i >= 0 && len(c.Args) > i+2 && c.Args[i+2] == "list" && (c.Args[i+1] == "plugin" || c.Args[i+1] == "theme") {
+		var list []string
+		for _, call := range r.calls {
+			j := slices.Index(call.Args, "wp")
+			if j >= 0 && len(call.Args) > j+3 && call.Args[j+1] == c.Args[i+1] && call.Args[j+2] == "install" && call.Args[j+3] != r.broken {
+				list = append(list, `{"name":"`+call.Args[j+3]+`","status":"active"}`)
+			}
+		}
+		return "[" + strings.Join(list, ",") + "]", nil
 	}
 	return docker.Fake{}.Run(ctx, c)
 }
@@ -133,12 +145,19 @@ func TestTemplateIsApplied(t *testing.T) {
 	r := &recorder{}
 	_, job := runCreate(t, r)
 	for _, want := range []string{"wp language core install de_DE --activate", "wp plugin install wp-mail-smtp --force --activate",
-		"wp plugin install woocommerce --activate", "wp config set DISABLE_WP_CRON true --raw"} {
+		"wp plugin install woocommerce --force --activate", "wp config set DISABLE_WP_CRON true --raw"} {
 		if !strings.Contains(r.args(), want) {
 			t.Errorf("missing %q", want)
 		}
 	}
 	if job.Status != jobs.Done {
+		t.Fatal(job.Log)
+	}
+}
+
+func TestMissingPackageFailsTheSite(t *testing.T) {
+	_, job := runCreate(t, &recorder{broken: "woocommerce"})
+	if job.Status != jobs.Failed || !strings.Contains(job.Log, "woocommerce wurde nicht installiert") {
 		t.Fatal(job.Log)
 	}
 }
