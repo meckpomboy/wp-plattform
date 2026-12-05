@@ -125,7 +125,7 @@ restic ──► Storage Box (nachts, vor Updates, vor Live-Schalten)
 5. **Optional:** IP-Allowlist für die Admin-Domain in Caddy.
 6. **Isolation:** Jede Site hat ihr eigenes Docker-Netz. Sites erreichen sich gegenseitig nicht. MariaDB-Benutzer haben nur Rechte auf ihre eigene DB. Site- und Adminer-Container laufen mit:
    - Speicherlimit (Standard 512 MB, pro Site einstellbar), `--cpus`, `--pids-limit`, Log-Rotation, `--restart unless-stopped` (Adminer ohne Neustart)
-   - `--security-opt no-new-privileges`, `--cap-drop ALL` plus nur die im Test nötigen Capabilities (Ausgangspunkt CHOWN, SETUID, SETGID, NET_BIND_SERVICE; zu testen)
+   - `--security-opt no-new-privileges`, `--cap-drop ALL` plus nur die im Test nötigen Capabilities (Site-Container: CHOWN, SETUID, SETGID, NET_BIND_SERVICE, FOWNER, DAC_OVERRIDE; die letzten beiden braucht der Entrypoint des WordPress-Images, auf dem Test-VPS bestätigt. Adminer: zu testen)
    - nie `docker.sock`, nie Host-Bind-Mounts (einzige Ausnahme für `docker.sock`: Portainer)
    - Firewall: aus den Site-Netzen sind 169.254.169.254 (`DOCKER-USER`) und Host-Dienste (INPUT) außer 80/443 gesperrt
 7. **Container-Aufrufe:** Jedes `docker exec` in Site-Container läuft mit `-u www-data`, nie mit `--allow-root` oder `--privileged`. Jeder Aufruf hat ein Timeout und eine Ausgabegrenze. Ausgaben werden strikt als JSON geparst und validiert, Steuerzeichen vor dem Job-Log entfernt. Lesende WP-CLI-Befehle nutzen `--skip-plugins --skip-themes`, soweit das Ergebnis dadurch nicht verfälscht wird.

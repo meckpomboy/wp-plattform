@@ -208,7 +208,9 @@ func (s *Service) startContainer(ctx context.Context, site Site) error {
 		"--log-opt", "max-size=10m", "--log-opt", "max-file=3",
 		"--security-opt", "no-new-privileges",
 		"--cap-drop", "ALL",
+		// FOWNER and DAC_OVERRIDE: the image entrypoint writes as root into files owned by www-data.
 		"--cap-add", "CHOWN", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "NET_BIND_SERVICE",
+		"--cap-add", "FOWNER", "--cap-add", "DAC_OVERRIDE",
 		"wpp-wordpress:php"+site.PHPVersion)
 }
 
