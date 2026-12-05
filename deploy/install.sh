@@ -219,6 +219,8 @@ install -d -m 0755 "$APP_DIR" "$APP_DIR/caddy"
 install -m 0644 "$SRC_DIR/compose.yml" "$APP_DIR/compose.yml"
 install -m 0644 "$SRC_DIR/caddy/Caddyfile" "$APP_DIR/caddy/Caddyfile"
 docker compose -f "$APP_DIR/compose.yml" up -d --wait
+# Adminer starts only on demand; fetching it now keeps the first click fast.
+docker pull -q adminer:5.5.1
 
 log "Panel binary (built in a $GO_IMAGE container)"
 build_dir=$(mktemp -d)

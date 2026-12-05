@@ -1,0 +1,22 @@
+{{define "content"}}
+<div class="actions"><h1 class="dom">{{.Site.Domain}}</h1></div>
+{{template "sitetabs" .}}
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<section>
+  <h2>Datenbank</h2>
+  <p>Name <span class="dom">{{.Database.Name}}</span> · Benutzer <span class="dom">{{.Database.User}}</span> · Größe {{.Database.Size}}</p>
+  {{if .AdminerEnabled}}
+  <form method="post" action="/sites/{{.Site.ID}}/database/adminer" target="_blank"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn p" type="submit">In Adminer öffnen</button></form>
+  <p class="mut">Adminer läuft unter einer eigenen Adresse, nur für diese Datenbank, und wird nach 30 Minuten ohne Nutzung beendet.</p>
+  {{end}}
+</section>
+<section>
+  <h2>SQL-Dump herunterladen</h2>
+  <p>Der Dump enthält alle Daten der Site, auch Kundendaten und Passwort-Hashes.</p>
+  <form class="narrow" method="post" action="/sites/{{.Site.ID}}/database/dump">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="code">Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn" type="submit">Herunterladen</button>
+  </form>
+</section>
+{{end}}

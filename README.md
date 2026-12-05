@@ -19,6 +19,7 @@ Vorhanden:
 - Staging mit Passwortschutz; Live-Schalten wahlweise nur Dateien oder alles
 - Geschützte Testkopie auf beliebiger Domain
 - Lücken-Prüfung (Wordfence Intelligence), Härtungsstatus und gesperrte Adressen
+- Datenbank je Site: SQL-Dump und Adminer unter eigener Adresse
 - SSL-Übersicht mit Ablaufwarnung, erneutem Anfordern und eigenen Zertifikaten
 - Seite „Updates“ über alle Sites, Sperre gegen Passwort-Raten an `wp-login.php` (fail2ban)
 
@@ -26,7 +27,7 @@ In Arbeit:
 
 - Installationsskript `deploy/install.sh` für Ubuntu 24.04 (wird auf einem Test-VPS erprobt)
 
-Geplant: Datenbank-Werkzeug. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
+Offen: Abnahme einschließlich Neuaufbau aus dem Backup. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
 
 ## Technik
 

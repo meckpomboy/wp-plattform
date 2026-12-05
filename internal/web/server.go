@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meckpomboy/wp-plattform/internal/adminer"
 	"github.com/meckpomboy/wp-plattform/internal/auth"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
@@ -93,7 +94,10 @@ type page struct {
 	Hardening []sites.Hardening
 	Jails     []jail
 	HasAPIKey bool
-	Notices   []string
+
+	Database       sites.Database
+	AdminerEnabled bool
+	Notices        []string
 
 	Staging, Live *sites.Site
 	JobID         int64
@@ -104,17 +108,21 @@ type ctxKey struct{}
 
 // Server holds the handlers.
 type Server struct {
-	cfg   config.Config
-	auth  *auth.Service
-	jobs  *jobs.Queue
-	sites *sites.Service
-	pages map[string]*template.Template
+	adminer *adminer.Service // nil if not set up
+	cfg     config.Config
+	auth    *auth.Service
+	jobs    *jobs.Queue
+	sites   *sites.Service
+	pages   map[string]*template.Template
 }
 
-// New parses the templates and returns the server.
+// UseAdminer enables the database viewer.
+func (s *Server) UseAdminer(a *adminer.Service) { s.adminer = a }
+
+// New creates the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword", "security"} {
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword", "security", "database"} {
 		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -171,6 +179,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /sicherheit/pruefen", s.securityCheck)
 	mux.HandleFunc("POST /sicherheit/schluessel", s.securityKey)
 	mux.HandleFunc("POST /sicherheit/haerten/{id}", s.securityHarden)
+	mux.HandleFunc("GET /sites/{id}/database", s.database)
+	mux.HandleFunc("POST /sites/{id}/database/adminer", s.databaseAdminer)
+	mux.HandleFunc("POST /sites/{id}/database/dump", s.databaseDump)
 	mux.HandleFunc("GET /ssl", s.ssl)
 	mux.HandleFunc("POST /ssl/check", s.sslCheck)
 	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)
@@ -211,7 +222,12 @@ func noListing(next http.Handler) http.Handler {
 func (s *Server) headers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		// The button "open in Adminer" is a form that ends on Adminer's origin.
+		formTargets := "'self'"
+		if s.adminer != nil {
+			formTargets += " " + s.adminer.Origin
+		}
+		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action "+formTargets)
 		h.Set("X-Content-Type-Options", "nosniff")
 		// not "no-referrer": that would turn the Origin header of form posts into "null"
 		h.Set("Referrer-Policy", "same-origin")

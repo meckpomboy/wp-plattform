@@ -3,5 +3,6 @@
   <a href="/sites/{{.Site.ID}}"{{if eq .Path (printf "/sites/%d" .Site.ID)}} aria-current="page"{{end}}>Übersicht</a>
   <a href="/sites/{{.Site.ID}}/software"{{if eq .Path (printf "/sites/%d/software" .Site.ID)}} aria-current="page"{{end}}>Plugins, Themes, Kern</a>
   <a href="/sites/{{.Site.ID}}/users"{{if eq .Path (printf "/sites/%d/users" .Site.ID)}} aria-current="page"{{end}}>Benutzer</a>
+  <a href="/sites/{{.Site.ID}}/database"{{if eq .Path (printf "/sites/%d/database" .Site.ID)}} aria-current="page"{{end}}>Datenbank</a>
 </nav>
 {{end}}

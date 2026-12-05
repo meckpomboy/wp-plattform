@@ -333,6 +333,13 @@ func (s *Service) Session(ctx context.Context, token string) (Session, error) {
 	return sess, err
 }
 
+// Alive reports whether a full session still exists and is not too old.
+func (s *Service) Alive(ctx context.Context, idHash string) bool {
+	var created int64
+	err := s.db.QueryRowContext(ctx, "SELECT created_at FROM sessions WHERE id_hash = ? AND mfa_done = 1", idHash).Scan(&created)
+	return err == nil && s.Now().Sub(time.Unix(created, 0)) < SessionMaxAge
+}
+
 // Logout deletes the session.
 func (s *Service) Logout(ctx context.Context, sess Session) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM sessions WHERE id_hash = ?", sess.IDHash)

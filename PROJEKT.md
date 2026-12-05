@@ -282,7 +282,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Adminer läuft als Container `wpp-adminer` und startet erst auf Klick. Er hängt im eigenen Netz `net-adminer`, in dem auch MariaDB ist, und veröffentlicht nur 127.0.0.1:8091.
 - Adminer läuft auf einem **eigenen Origin** `db.<admin-domain>`, nie unter dem Origin des Panels (Adminer zeigt Inhalte aus Site-Datenbanken an). Caddy leitet an den separaten Proxy-Listener des Panels (127.0.0.1:8092).
 - Zugang nur über ein einmaliges, 30 s gültiges Ticket aus der Panel-Session. Es wird gegen ein eigenes `__Host-`-Cookie getauscht, das an die Panel-Session und genau eine Site gebunden ist. Das Panel-Cookie erreicht Adminer nie. Auf diesem Origin gelten Origin-Prüfung und Adminers eigenes CSRF-Token; auf dem Origin des Panels gibt es keine Ausnahme von der CSRF-Regel.
-- **Auto-Login:** Der Proxy baut die Request-Header aus einer Allowlist neu auf. Client-Header, die nach Kleinschreibung und Ersetzen von `_` durch `-` mit `x-wpp-` beginnen, werden verworfen. Dann setzt er `X-WPP-DB-*` und ein pro Containerstart erzeugtes `X-WPP-Proxy-Key`. Das Adminer-Plugin prüft den Schlüssel, erzwingt Treiber MariaDB, Server `mariadb`, Benutzer und DB aus den Headern, ignoriert Formular- und URL-Werte und verweigert den Login ohne Header (zu testen).
+- **Auto-Login (umgesetzt):** Kein Plugin im Container. Der Proxy schickt nach dem Ticket selbst Adminers Login-Formular und reicht nur Adminers Cookies an den Browser; das DB-Passwort erreicht den Browser nie. Danach lässt er nur Server `mariadb` und den Benutzer der Site zu, sperrt andere Treiber und verwirft jedes POST mit `auth`-Feldern. Annahme: Adminer 5.5.1 meldet so an; auf dem Test-VPS zu bestätigen.
 - Automatischer Stopp nach 30 Minuten ohne Anfragen.
 
 ### 7.12 Weitere Seiten
@@ -322,7 +322,6 @@ deploy/install.sh
 deploy/compose.yml          Caddy, MariaDB, Portainer
 deploy/caddy/Caddyfile      Startkonfiguration (nur Admin-Socket)
 deploy/wordpress/Dockerfile wpp-wordpress (wp-cli, Apache-Härtung)
-deploy/adminer/             Plugin für Auto-Login
 deploy/wpp.service
 deploy/fail2ban/            Filter und Jails
 docs/entwurf.html           klickbarer UI-Entwurf

@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/meckpomboy/wp-plattform/internal/adminer"
 	"github.com/meckpomboy/wp-plattform/internal/auth"
 	"github.com/meckpomboy/wp-plattform/internal/backup"
 	"github.com/meckpomboy/wp-plattform/internal/caddy"
@@ -181,6 +182,11 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	if err != nil {
 		return err
 	}
+	var db *adminer.Service
+	if cfg.AdminDomain != "" && !cfg.Dev {
+		db = adminer.New(options.Docker, "https://db."+cfg.AdminDomain, a.Alive)
+		app.UseAdminer(db)
+	}
 	srv := &http.Server{
 		Addr:              config.Listen,
 		Handler:           app.Handler(),
@@ -200,12 +206,19 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer cancelBackground()
-	done := make(chan error, 1)
+	done := make(chan error, 2)
 	go func() { done <- srv.ListenAndServe() }()
 	wg.Go(func() { queue.Work(background) })
 	wg.Go(func() { queue.Schedule(background, plan) })
 	wg.Go(func() { reconcile(background, manager) })
 	wg.Go(func() { manager.RunCron(background) })
+	if db != nil {
+		proxy := &http.Server{Addr: adminer.Listen, Handler: db, ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
+		go func() { done <- proxy.ListenAndServe() }()
+		defer proxy.Close()
+		wg.Go(func() { db.Watch(background) })
+	}
 	log.Printf("listening on http://%s (origin %s)", config.Listen, cfg.Origin)
 
 	select {

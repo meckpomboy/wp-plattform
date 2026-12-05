@@ -368,3 +368,14 @@ func TestSecurityPage(t *testing.T) {
 		t.Fatal("page shows the key or misses data")
 	}
 }
+
+func TestDatabaseRoutes(t *testing.T) {
+	e := newEnv(t)
+	for _, path := range []string{"/sites/1/database/adminer", "/sites/1/database/dump"} {
+		e.expect(e.do("POST", path, origin, nil), 303, "/login")
+	}
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/sites/1/database/dump", origin, nil), 403, "")
+	e.expect(e.do("GET", "/sites/99/database", "", nil), 404, "")
+}

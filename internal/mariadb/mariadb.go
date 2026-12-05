@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -107,6 +108,19 @@ func (c Client) Drop(ctx context.Context, db, user string) error {
 	}
 	_, err := c.query(ctx, fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;\nDROP USER IF EXISTS '%s'@'%%';\n", db, user))
 	return err
+}
+
+// Size returns the bytes used by tables and indexes.
+func (c Client) Size(ctx context.Context, db string) (int64, error) {
+	if err := check(db); err != nil {
+		return 0, err
+	}
+	out, err := c.query(ctx, fmt.Sprintf(
+		"SELECT coalesce(sum(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema='%s';\n", db))
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(strings.TrimSpace(out), 10, 64)
 }
 
 // Dump writes a consistent SQL dump of the database.

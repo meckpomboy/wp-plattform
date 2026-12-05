@@ -37,7 +37,10 @@ type obj = map[string]any
 
 // Config renders the JSON configuration. It is always complete, never a patch.
 func Config(s Settings, sites []Site) ([]byte, error) {
-	routes := []obj{route(s.AdminDomain, proxy("127.0.0.1:8090"))}
+	routes := []obj{
+		route(s.AdminDomain, proxy("127.0.0.1:8090")),
+		route("db."+s.AdminDomain, proxy("127.0.0.1:8092")), // Adminer, guarded by the panel
+	}
 	files, skip := []obj{}, []string{}
 	for _, site := range sites {
 		if site.Custom {
