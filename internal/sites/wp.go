@@ -27,11 +27,23 @@ var (
 
 // Extension is an installed plugin or theme.
 type Extension struct {
-	Name          string `json:"name"`
-	Status        string `json:"status"`
-	Update        string `json:"update"`
-	Version       string `json:"version"`
-	UpdateVersion string `json:"update_version"`
+	Name          string    `json:"name"`
+	Status        string    `json:"status"`
+	Update        looseText `json:"update"`
+	Version       string    `json:"version"`
+	UpdateVersion string    `json:"update_version"`
+}
+
+// looseText accepts any JSON value: for must-use plugins WP-CLI writes false
+// where it otherwise writes a text.
+type looseText string
+
+func (t *looseText) UnmarshalJSON(data []byte) error {
+	var s string
+	if json.Unmarshal(data, &s) == nil {
+		*t = looseText(s)
+	}
+	return nil
 }
 
 // HasUpdate reports whether a newer version is offered.
@@ -46,10 +58,14 @@ type Software struct {
 	Themes     []Extension
 }
 
+// cliMemory lifts the 128 MB PHP limit of the image, which WooCommerce and a few
+// more plugins exceed on the command line. The container limit still applies.
+const cliMemory = "--exec=ini_set('memory_limit','512M');"
+
 // wp runs WP-CLI in the site container as www-data.
 func (s *Service) wp(ctx context.Context, site Site, stdin string, args ...string) (string, error) {
 	return s.Docker.Run(ctx, docker.Cmd{
-		Args:    append([]string{"exec", "-i", "-u", "www-data", site.container(), "wp"}, args...),
+		Args:    append(append([]string{"exec", "-i", "-u", "www-data", site.container(), "wp"}, args...), cliMemory),
 		Stdin:   stdin,
 		Timeout: 10 * time.Minute,
 	})

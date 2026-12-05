@@ -75,3 +75,11 @@ func TestDecodeList(t *testing.T) {
 		t.Error("text accepted")
 	}
 }
+
+func TestMustUseEntryIsReadable(t *testing.T) {
+	var list []Extension
+	err := decodeList(`[{"name":"a","status":"active","update":"available"},{"name":"wpp-staging","status":"must-use","update":false,"version":""}]`, &list)
+	if err != nil || len(list) != 2 || !list[0].HasUpdate() || list[1].HasUpdate() {
+		t.Fatal(list, err)
+	}
+}

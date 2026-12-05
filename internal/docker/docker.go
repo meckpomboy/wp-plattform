@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -91,7 +92,7 @@ func (Fake) Run(_ context.Context, c Cmd) (string, error) {
 	if len(c.Args) > 1 && c.Args[0] == "volume" && c.Args[1] == "inspect" {
 		return "/var/lib/docker/volumes/" + c.Args[len(c.Args)-1] + "/_data\n", nil
 	}
-	if len(c.Args) > 0 && c.Args[len(c.Args)-1] == "--format=json" || strings.Contains(strings.Join(c.Args, " "), " list --fields=") {
+	if slices.Contains(c.Args, "--format=json") || strings.Contains(strings.Join(c.Args, " "), " list --fields=") {
 		return "[]\n", nil
 	}
 	if strings.HasPrefix(c.Stdin, "SELECT") {
