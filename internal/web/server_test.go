@@ -267,3 +267,12 @@ func TestBackupPages(t *testing.T) {
 	e.expect(e.do("POST", "/backups", origin, url.Values{"csrf": {e.csrf("/backups")}}), 303, "/jobs/1")
 	e.expect(e.do("GET", "/sites/1/restore/1", "", nil), 404, "")
 }
+
+func TestWordPressUserNeedsTOTP(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("POST", "/sites/1/users", origin, nil), 303, "/login")
+	e.expect(e.do("GET", "/sites/1/software", "", nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/sites/1/users", origin, nil), 403, "")
+}

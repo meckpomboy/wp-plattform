@@ -415,10 +415,19 @@ func (s *Service) importDatabase(ctx context.Context, site Site, dump io.Reader)
 
 // CheckSite asks the site directly on its local port for the start page.
 func CheckSite(ctx context.Context, domain string, port int) error {
+	for _, p := range []string{"/", "/wp-login.php"} {
+		if err := checkPage(ctx, domain, port, p); err != nil {
+			return fmt.Errorf("%s: %w", p, err)
+		}
+	}
+	return nil
+}
+
+func checkPage(ctx context.Context, domain string, port int, page string) error {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	var last error
 	for {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/", nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+page, nil)
 		if err != nil {
 			return err
 		}
@@ -431,7 +440,8 @@ func CheckSite(ctx context.Context, domain string, port int) error {
 			switch {
 			case readErr != nil:
 				last = readErr
-			case res.StatusCode >= 500 || strings.Contains(string(body), "Error establishing a database connection"):
+			case res.StatusCode >= 500 || strings.Contains(string(body), "Error establishing a database connection") ||
+				strings.Contains(string(body), "<b>Fatal error</b>"):
 				last = fmt.Errorf("Status %d", res.StatusCode)
 			default:
 				return nil
@@ -480,7 +490,8 @@ func (s *Service) restore(ctx context.Context, r *jobs.Run, site Site, p params)
 	}
 	err = s.replace(ctx, r, site, wanted.Snapshot)
 	if err == nil {
-		return nil
+		_, err = s.db.ExecContext(ctx, "UPDATE sites SET update_backup = 0 WHERE id = ?", site.ID)
+		return err
 	}
 	r.Note("Wiederherstellung fehlgeschlagen, der vorherige Stand wird zurückgespielt: " + err.Error())
 	if undo := s.replace(context.WithoutCancel(ctx), r, site, safety.Snapshot); undo != nil {

@@ -231,7 +231,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 ### 7.7 Plugins, Themes und Kern pro Site
 - Listen über `wp plugin list --format=json` bzw. `wp theme list --format=json` mit Version, verfügbarem Update und Status.
 - Aktionen: aktivieren, deaktivieren, aktualisieren (einzeln oder alle), löschen; Core-Update; Minor-Auto-Updates an oder aus.
-- **Vor jedem Update über das Panel läuft automatisch ein Backup** (`kind=pre-update`).
+- **Vor jedem Update über das Panel läuft automatisch ein Backup** (`kind=pre-update`), ebenso vor dem Löschen eines Plugins oder Themes. Ohne Backup-Ziel sind Updates und Löschen gesperrt. Aktivieren und Deaktivieren wirken sofort. Gelöscht werden nur inaktive Erweiterungen.
 - Nach jedem Update über das Panel folgt ein Prüfaufruf (Startseite und `wp-login.php`; HTTP 5xx oder PHP-Fatal gilt als Fehler). Bei Fehler erscheint eine Warnung mit „Stand vor Update wiederherstellen“, ohne automatischen Rücksprung.
 - Automatische Minor-Updates von WordPress laufen ohne Vorab-Backup; sie sind nur durch das tägliche Backup abgesichert.
 

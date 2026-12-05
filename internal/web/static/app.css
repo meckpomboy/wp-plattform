@@ -42,11 +42,17 @@ input,select{font:inherit;font-size:16px;width:100%;padding:9px 11px;border:1px 
 .alert{border:1px solid currentColor;border-radius:3px;padding:10px 12px;font-size:14px;margin:0}
 .alert.bad{background:var(--badbg);color:var(--bad)}
 .menubtn{display:none}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs a{padding:6px 0;text-decoration:none;color:var(--ink)}
+.tabs a[aria-current]{box-shadow:inset 0 -3px var(--acc);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+summary{cursor:pointer;color:var(--acc)}
 .narrow{max-width:460px}
 .check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:auto}
 .dom{font-family:var(--mono);overflow-wrap:anywhere}
 a.btn{text-decoration:none}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
+section{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 th{color:var(--mut);font-size:13px}

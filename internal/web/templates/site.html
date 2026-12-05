@@ -1,7 +1,9 @@
 {{define "content"}}
 <div class="actions"><h1 class="dom">{{.Site.Domain}}</h1>{{if eq .Site.Status "active"}}<a class="btn" href="https://{{.Site.Domain}}/wp-admin/" target="_blank" rel="noopener noreferrer">WP-Admin öffnen</a>{{end}}</div>
 <p>{{template "sitestate" .Site}} · <span class="mut">{{.Site.Title}} · PHP {{.Site.PHPVersion}} · {{.Site.MemLimit}} MB · Admin {{.Site.AdminUser}}</span></p>
+{{if eq .Site.Status "active"}}{{template "sitetabs" .}}{{end}}
 {{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if .Site.UpdateBackup}}<p class="alert bad">Nach der letzten Änderung hat die Site nicht richtig geantwortet. <a href="/sites/{{.Site.ID}}/restore/{{.Site.UpdateBackup}}">Stand vor Update wiederherstellen</a></p>{{end}}
 {{if .Busy}}<p><a href="/jobs/{{.Site.JobID}}">Für diese Site läuft eine Aufgabe</a></p>{{else}}
 {{if .Site.CertError}}
 <section>

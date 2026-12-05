@@ -59,12 +59,13 @@ type Input struct {
 type Site struct {
 	ID int64
 	Input
-	Slug        string
-	Port        int
-	Status      string
-	CertError   string
-	BackupError string
-	JobID       int64
+	Slug         string
+	Port         int
+	Status       string
+	CertError    string
+	BackupError  string
+	UpdateBackup int64 // offered after a failed check, 0 if none
+	JobID        int64
 }
 
 // Names of the resources belonging to a site.
@@ -178,7 +179,7 @@ type querier interface {
 // query selects sites; where is a constant SQL clause.
 func query(ctx context.Context, q querier, where string, args ...any) ([]Site, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, slug, domain, www, title, port, status, admin_user, admin_email, mem_limit, php_version, cert_error, job_id, backup_error
+		`SELECT id, slug, domain, www, title, port, status, admin_user, admin_email, mem_limit, php_version, cert_error, job_id, backup_error, update_backup
 		 FROM sites `+where+` ORDER BY domain`, args...)
 	if err != nil {
 		return nil, err
@@ -188,7 +189,7 @@ func query(ctx context.Context, q querier, where string, args ...any) ([]Site, e
 	for rows.Next() {
 		var s Site
 		if err := rows.Scan(&s.ID, &s.Slug, &s.Domain, &s.WWW, &s.Title, &s.Port, &s.Status, &s.AdminUser,
-			&s.AdminEmail, &s.MemLimit, &s.PHPVersion, &s.CertError, &s.JobID, &s.BackupError); err != nil {
+			&s.AdminEmail, &s.MemLimit, &s.PHPVersion, &s.CertError, &s.JobID, &s.BackupError, &s.UpdateBackup); err != nil {
 			return nil, err
 		}
 		all = append(all, s)

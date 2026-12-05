@@ -4,7 +4,7 @@
   <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Site</th><th scope="col">Art</th><th scope="col">Größe</th><th scope="col"></th></tr></thead>
   <tbody>
   {{range .}}<tr><td>{{.Created.Format "02.01.2006, 15:04"}}</td><td><a class="dom" href="/sites/{{.SiteID}}">{{.Domain}}</a></td>
-    <td>{{if eq .Kind "daily"}}täglich{{else if eq .Kind "manual"}}manuell{{else if eq .Kind "pre-restore"}}vor Wiederherstellung{{else}}{{.Kind}}{{end}}</td>
+    <td>{{if eq .Kind "daily"}}täglich{{else if eq .Kind "manual"}}manuell{{else if eq .Kind "pre-restore"}}vor Wiederherstellung{{else if eq .Kind "pre-update"}}vor Update{{else}}{{.Kind}}{{end}}</td>
     <td>{{.SizeText}}</td><td><a href="/sites/{{.SiteID}}/restore/{{.ID}}">Wiederherstellen …</a></td></tr>
   {{end}}</tbody>
 </table>

@@ -49,6 +49,7 @@ var nav = []NavItem{
 
 type page struct {
 	Title, Path, User, CSRF, Error string
+	Section                        string
 	Nav                            []NavItem
 	Jobs                           []jobView
 	Job                            *jobView
@@ -64,6 +65,10 @@ type page struct {
 	Backups        []sites.Backup
 	Backup         *sites.Backup
 	BackupsEnabled bool
+
+	Software *sites.Software
+	Users    []sites.User
+	Roles    []sites.Role
 }
 
 type ctxKey struct{}
@@ -80,8 +85,8 @@ type Server struct {
 // New parses the templates and returns the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore"} {
-		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/"+name+".html")
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users"} {
+		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -115,6 +120,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}", s.siteDetail)
 	mux.HandleFunc("POST /sites/{id}/delete", s.siteDelete)
 	mux.HandleFunc("POST /sites/{id}/cert", s.siteCert)
+	mux.HandleFunc("GET /sites/{id}/software", s.software)
+	mux.HandleFunc("POST /sites/{id}/software", s.softwareAction)
+	mux.HandleFunc("GET /sites/{id}/users", s.users)
+	mux.HandleFunc("POST /sites/{id}/users", s.userAction)
 	mux.HandleFunc("GET /backups", s.backupList)
 	mux.HandleFunc("POST /backups", s.backupAll)
 	mux.HandleFunc("POST /sites/{id}/backup", s.siteBackup)
@@ -307,10 +316,10 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	if sess, ok := r.Context().Value(ctxKey{}).(auth.Session); ok {
 		p.CSRF = sess.CSRF
 		if sess.MFADone {
-			p.User, p.Nav, p.Path = sess.Username, nav, r.URL.Path
+			p.User, p.Nav, p.Path, p.Section = sess.Username, nav, r.URL.Path, r.URL.Path
 			for _, section := range []string{"/jobs", "/sites"} {
 				if strings.HasPrefix(p.Path, section+"/") {
-					p.Path = section
+					p.Section = section
 				}
 			}
 		}

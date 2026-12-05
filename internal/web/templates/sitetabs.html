@@ -1,0 +1,7 @@
+{{define "sitetabs"}}
+<nav class="tabs" aria-label="Bereiche der Site">
+  <a href="/sites/{{.Site.ID}}"{{if eq .Path (printf "/sites/%d" .Site.ID)}} aria-current="page"{{end}}>Übersicht</a>
+  <a href="/sites/{{.Site.ID}}/software"{{if eq .Path (printf "/sites/%d/software" .Site.ID)}} aria-current="page"{{end}}>Plugins, Themes, Kern</a>
+  <a href="/sites/{{.Site.ID}}/users"{{if eq .Path (printf "/sites/%d/users" .Site.ID)}} aria-current="page"{{end}}>Benutzer</a>
+</nav>
+{{end}}

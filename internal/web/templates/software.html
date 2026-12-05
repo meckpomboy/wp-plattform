@@ -1,0 +1,50 @@
+{{define "content"}}
+<h1 class="dom">{{.Site.Domain}}</h1>
+{{template "sitetabs" .}}
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if not .BackupsEnabled}}<p class="alert bad">Ohne Backup-Ziel sind Updates und Löschen gesperrt.</p>{{end}}
+<p class="mut">Vor jedem Update und Löschen läuft ein Backup, danach ein Prüfaufruf.</p>
+{{with .Software}}
+<section>
+  <h2>WordPress {{.Core}}</h2>
+  <div class="row">
+    {{if .CoreUpdate}}<form method="post" action="/sites/{{$.Site.ID}}/software"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="action" value="core"><button class="btn p" type="submit">Auf {{.CoreUpdate}} aktualisieren</button></form>
+    {{else}}<span class="tag done">aktuell</span>{{end}}
+    <form method="post" action="/sites/{{$.Site.ID}}/software"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <span class="mut">Automatische Minor-Updates: {{if .MinorAuto}}an{{else}}aus{{end}}</span>
+      <input type="hidden" name="action" value="{{if .MinorAuto}}auto-off{{else}}auto-on{{end}}"><button class="btn" type="submit">{{if .MinorAuto}}Ausschalten{{else}}Einschalten{{end}}</button></form>
+  </div>
+</section>
+<section>
+  <div class="actions"><h2>Plugins</h2>
+    <form method="post" action="/sites/{{$.Site.ID}}/software"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="action" value="plugin"><button class="btn" type="submit">Alle aktualisieren</button></form></div>
+  <table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Aktionen</th></tr></thead>
+    <tbody>
+    {{range .Plugins}}<tr><td class="dom">{{.Name}}</td><td>{{.Version}}{{if .HasUpdate}} <span class="tag bad">{{.UpdateVersion}} verfügbar</span>{{end}}</td><td>{{if eq .Status "inactive"}}inaktiv{{else}}aktiv{{end}}</td>
+      <td><form class="row" method="post" action="/sites/{{$.Site.ID}}/software"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+        {{if .HasUpdate}}<button class="btn" name="action" value="plugin">Aktualisieren</button>{{end}}
+        {{if eq .Status "inactive"}}<button class="btn" name="action" value="plugin-activate">Aktivieren</button><button class="btn danger" name="action" value="plugin-delete">Löschen</button>
+        {{else}}<button class="btn" name="action" value="plugin-deactivate">Deaktivieren</button>{{end}}
+      </form></td></tr>
+    {{else}}<tr><td colspan="4" class="mut">Keine Plugins.</td></tr>{{end}}
+    </tbody>
+  </table>
+</section>
+<section>
+  <div class="actions"><h2>Themes</h2>
+    <form method="post" action="/sites/{{$.Site.ID}}/software"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="action" value="theme"><button class="btn" type="submit">Alle aktualisieren</button></form></div>
+  <table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Aktionen</th></tr></thead>
+    <tbody>
+    {{range .Themes}}<tr><td class="dom">{{.Name}}</td><td>{{.Version}}{{if .HasUpdate}} <span class="tag bad">{{.UpdateVersion}} verfügbar</span>{{end}}</td><td>{{if eq .Status "active"}}aktiv{{else if eq .Status "parent"}}Eltern-Theme{{else}}inaktiv{{end}}</td>
+      <td><form class="row" method="post" action="/sites/{{$.Site.ID}}/software"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+        {{if .HasUpdate}}<button class="btn" name="action" value="theme">Aktualisieren</button>{{end}}
+        {{if eq .Status "inactive"}}<button class="btn" name="action" value="theme-activate">Aktivieren</button><button class="btn danger" name="action" value="theme-delete">Löschen</button>{{end}}
+      </form></td></tr>
+    {{else}}<tr><td colspan="4" class="mut">Keine Themes.</td></tr>{{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{end}}

@@ -1,0 +1,36 @@
+{{define "content"}}
+<h1 class="dom">{{.Site.Domain}}</h1>
+{{template "sitetabs" .}}
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<section>
+  <h2>WordPress-Benutzer</h2>
+  <table>
+    <thead><tr><th scope="col">Login</th><th scope="col">E-Mail</th><th scope="col">Rolle</th><th scope="col">Aktionen</th></tr></thead>
+    <tbody>
+    {{range $u := .Users}}<tr><td><b>{{$u.Login}}</b></td><td>{{$u.Email}}</td><td>{{$u.Roles}}</td>
+      <td><details><summary>Ändern</summary>
+        <form class="narrow" method="post" action="/sites/{{$.Site.ID}}/users">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$u.ID}}">
+          <div class="f"><label for="code{{$u.ID}}">Code aus der Authenticator-App</label><input id="code{{$u.ID}}" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+          <div class="f"><button class="btn" name="action" value="password">Neues Passwort erzeugen</button></div>
+          <div class="f"><label for="role{{$u.ID}}">Rolle</label><select id="role{{$u.ID}}" name="role">{{range $.Roles}}<option value="{{.Slug}}"{{if eq .Slug $u.Roles}} selected{{end}}>{{.Name}}</option>{{end}}</select> <button class="btn" name="action" value="role">Rolle ändern</button></div>
+          <div class="f"><label for="re{{$u.ID}}">Beim Löschen gehen die Inhalte an</label><select id="re{{$u.ID}}" name="reassign">{{range $.Users}}{{if ne .ID $u.ID}}<option value="{{.ID}}">{{.Login}}</option>{{end}}{{end}}</select> <button class="btn danger" name="action" value="delete">Benutzer löschen</button></div>
+        </form>
+      </details></td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+<section>
+  <h2>Benutzer anlegen</h2>
+  <form class="narrow" method="post" action="/sites/{{.Site.ID}}/users">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="login">Login</label><input id="login" name="login" required maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+    <div class="f"><label for="email">E-Mail</label><input id="email" type="email" name="email" required maxlength="100" autocomplete="off"></div>
+    <div class="f"><label for="newrole">Rolle</label><select id="newrole" name="role">{{range .Roles}}<option value="{{.Slug}}"{{if eq .Slug "editor"}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+    <div class="f"><label for="newcode">Code aus der Authenticator-App</label><input id="newcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn p" name="action" value="create">Anlegen</button>
+    <p class="mut">Das Passwort wird erzeugt und einmalig angezeigt. Es wird keine E-Mail verschickt.</p>
+  </form>
+</section>
+{{end}}

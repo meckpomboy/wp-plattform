@@ -18,7 +18,7 @@
   </div>
   <div class="menu" id="menu">
     {{range .Nav}}{{if .Separator}}<div class="sep"></div>{{end}}
-    <a href="{{.Path}}"{{if eq .Path $.Path}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}
+    <a href="{{.Path}}"{{if eq .Path $.Section}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}
     <div class="user">Angemeldet: {{.User}}</div>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
