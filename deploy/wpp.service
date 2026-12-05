@@ -1,0 +1,19 @@
+# WP-Plattform panel. Runs as root because it controls Docker (see PROJEKT.md 4).
+[Unit]
+Description=WP-Plattform panel
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+ExecStart=/usr/local/bin/wpp serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

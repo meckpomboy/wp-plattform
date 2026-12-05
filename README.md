@@ -14,7 +14,7 @@ Vorhanden:
 
 In Arbeit:
 
-- Installationsskript `deploy/install.sh` (auf einem Server noch nicht getestet, installiert das Panel selbst noch nicht)
+- Installationsskript `deploy/install.sh` für Ubuntu 24.04 (wird auf einem Test-VPS erprobt, noch ohne Backup-Einrichtung)
 
 Geplant: Sites und Domains, SSL, Paket-Bibliothek und Vorlagen, Updates, Staging, WordPress-Benutzer, Backups. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
 

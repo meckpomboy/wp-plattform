@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
 # Prepares an Ubuntu 24.04 test VPS: Docker, firewall, fail2ban, restic,
-# Caddy, MariaDB, Portainer and the wpp-wordpress images. Safe to re-run.
-# Usage: sudo ./install.sh [--harden-ssh]
+# Caddy, MariaDB, Portainer, the wpp-wordpress images and the panel. Safe to re-run.
+# Usage: sudo ./install.sh [--harden-ssh] [--acme-staging]
+# The admin domain and ACME mail are asked once, or taken from
+# WPP_ADMIN_DOMAIN and WPP_ACME_EMAIL.
 set -Eeuo pipefail
 
 readonly SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly APP_DIR=/opt/wpp
 readonly POOL=10.200.0.0/16
 readonly PHP_VERSIONS=(8.4 8.3)
+readonly GO_IMAGE=golang:1.27.4
+readonly ENV_FILE=/etc/wpp/wpp.env
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 trap 'die "failed at line $LINENO"' ERR
 
 HARDEN_SSH=0
+ACME_STAGING=0
 for arg in "$@"; do
   case "$arg" in
     --harden-ssh) HARDEN_SSH=1 ;;
+    --acme-staging) ACME_STAGING=1 ;;
     *) die "unknown option: $arg" ;;
   esac
 done
@@ -24,6 +30,18 @@ done
 [[ $EUID -eq 0 ]] || die "run as root"
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || die "Ubuntu 24.04 required"
+
+# Both values end up in the Caddy configuration, so they are validated strictly.
+env_value() { [[ ! -f $ENV_FILE ]] || sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
+admin_domain=${WPP_ADMIN_DOMAIN:-$(env_value WPP_ADMIN_DOMAIN)}
+acme_email=${WPP_ACME_EMAIL:-$(env_value WPP_ACME_EMAIL)}
+[[ -n $admin_domain ]] || read -rp "Admin domain (e.g. panel.example.com): " admin_domain
+[[ -n $acme_email ]] || read -rp "E-mail for Let's Encrypt: " acme_email
+admin_domain=${admin_domain,,}
+domain_re='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$'
+mail_re='^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
+[[ ${#admin_domain} -le 253 && $admin_domain =~ $domain_re ]] || die "invalid admin domain"
+[[ $acme_email =~ $mail_re ]] || die "invalid e-mail address"
 
 log "Base packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -137,6 +155,59 @@ install -m 0644 "$SRC_DIR/compose.yml" "$APP_DIR/compose.yml"
 install -m 0644 "$SRC_DIR/caddy/Caddyfile" "$APP_DIR/caddy/Caddyfile"
 docker compose -f "$APP_DIR/compose.yml" up -d --wait
 
+log "Panel binary (built in a $GO_IMAGE container)"
+build_dir=$(mktemp -d)
+revision=$(git -C "$SRC_DIR/.." rev-parse --short HEAD 2>/dev/null || echo dev)
+docker run --rm -e CGO_ENABLED=0 \
+  -v "$SRC_DIR/..:/src:ro" -v "$build_dir:/out" -v wpp_gocache:/go -w /src "$GO_IMAGE" \
+  go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$revision" -o /out/wpp ./cmd/wpp
+
+log "Panel service"
+(
+  umask 077
+  printf 'WPP_ADMIN_DOMAIN=%s\nWPP_ACME_EMAIL=%s\n' "$admin_domain" "$acme_email" > "$ENV_FILE.new"
+  # Keep any other settings that were added by hand.
+  [[ ! -f $ENV_FILE ]] || grep -vE '^WPP_(ADMIN_DOMAIN|ACME_EMAIL)=' "$ENV_FILE" >> "$ENV_FILE.new" || true
+  mv "$ENV_FILE.new" "$ENV_FILE"
+)
+install -m 0644 "$SRC_DIR/wpp.service" /etc/systemd/system/wpp.service
+systemctl daemon-reload
+systemctl stop wpp.service
+# Keep a copy of the database before a new version migrates it.
+if [[ -f /var/lib/wpp/panel.db ]]; then
+  install -d -m 0700 /var/lib/wpp/before-update
+  rm -f /var/lib/wpp/before-update/panel.db*
+  cp -p /var/lib/wpp/panel.db* /var/lib/wpp/before-update/
+fi
+install -m 0755 "$build_dir/wpp" /usr/local/bin/wpp
+rm -rf "$build_dir"
+systemctl enable --now wpp.service
+
+log "Caddy route for $admin_domain"
+getent ahosts "$admin_domain" >/dev/null || printf 'WARNING: %s does not resolve yet; no certificate until it points here.\n' "$admin_domain"
+acme_ca=""
+((ACME_STAGING)) && acme_ca="acme_ca https://acme-staging-v02.api.letsencrypt.org/directory"
+# Interim configuration; the panel generates the full one once it manages sites.
+cat > "$APP_DIR/caddy/panel.caddyfile" <<CADDY
+{
+	admin unix//run/wpp/caddy/admin.sock
+	email $acme_email
+	$acme_ca
+}
+
+$admin_domain {
+	reverse_proxy 127.0.0.1:8090
+}
+CADDY
+for ((i = 0; i < 30; i++)); do
+  [[ -S /run/wpp/caddy/admin.sock ]] && break
+  sleep 1
+done
+docker exec -i caddy caddy reload --config - --adapter caddyfile \
+  --address unix//run/wpp/caddy/admin.sock < "$APP_DIR/caddy/panel.caddyfile"
+curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8090/login ||
+  die "panel did not start; see: journalctl -u wpp"
+
 if ((HARDEN_SSH)); then
   log "SSH hardening"
   [[ -s /root/.ssh/authorized_keys ]] || die "no SSH key for root; refusing to disable passwords"
@@ -151,6 +222,10 @@ fi
 
 log "Done"
 cat <<MSG
+Panel: https://$admin_domain
+Create the first admin (the TOTP key is shown once, so do not pipe or log it):
+  wpp user add <name>
+
 Portainer: on your PC run
   ssh -p $ssh_port -L 9443:127.0.0.1:9443 root@<server>
 then open https://localhost:9443 (self-signed certificate).
