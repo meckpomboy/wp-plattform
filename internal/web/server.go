@@ -88,6 +88,10 @@ type page struct {
 	Searched    bool
 
 	Certs []sites.DomainCert
+
+	Staging, Live *sites.Site
+	JobID         int64
+	BasicUser     string // Basic-Auth user shown once
 }
 
 type ctxKey struct{}
@@ -104,7 +108,7 @@ type Server struct {
 // New parses the templates and returns the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl"} {
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword"} {
 		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -153,6 +157,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /updates", s.confirmUpdates)
 	mux.HandleFunc("POST /updates/check", s.checkUpdates)
 	mux.HandleFunc("POST /updates/start", s.startUpdates)
+	mux.HandleFunc("POST /sites/{id}/staging", s.stagingClone)
+	mux.HandleFunc("POST /sites/{id}/staging/password", s.stagingPassword)
+	mux.HandleFunc("POST /sites/{id}/staging/push", s.stagingPush)
 	mux.HandleFunc("GET /ssl", s.ssl)
 	mux.HandleFunc("POST /ssl/check", s.sslCheck)
 	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)

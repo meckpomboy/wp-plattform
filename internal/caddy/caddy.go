@@ -22,6 +22,8 @@ type Site struct {
 
 	// Served with the uploaded certificate /certs/<domain>.{crt,key}.
 	Custom, CustomWWW bool
+	// BasicHash protects a staging copy: Basic-Auth and no indexing.
+	BasicUser, BasicHash string
 }
 
 // Settings are the global values of the configuration.
@@ -51,7 +53,7 @@ func Config(s Settings, sites []Site) ([]byte, error) {
 				"headers": obj{"Location": []string{"https://" + site.Domain + "{http.request.uri}"}},
 			}))
 		}
-		routes = append(routes, route(site.Domain, obj{"handler": "subroute", "routes": []obj{
+		inner := []obj{
 			{"handle": []obj{{"handler": "headers", "response": obj{"set": obj{
 				"Strict-Transport-Security": []string{"max-age=31536000"},
 				"X-Frame-Options":           []string{"SAMEORIGIN"},
@@ -64,7 +66,20 @@ func Config(s Settings, sites []Site) ([]byte, error) {
 				"terminal": true,
 			},
 			{"handle": []obj{proxy("127.0.0.1:" + strconv.Itoa(site.Port))}},
-		}}))
+		}
+		if site.BasicHash != "" {
+			// First the password check. The header is removed afterwards, because
+			// WordPress would take it for an application password.
+			inner = append([]obj{{"handle": []obj{
+				{"handler": "headers", "response": obj{"set": obj{"X-Robots-Tag": []string{"noindex, nofollow"}}}},
+				{"handler": "authentication", "providers": obj{"http_basic": obj{
+					"hash":     obj{"algorithm": "bcrypt"},
+					"accounts": []obj{{"username": site.BasicUser, "password": site.BasicHash}},
+				}}},
+				{"handler": "headers", "request": obj{"delete": []string{"Authorization"}}},
+			}}}, inner...)
+		}
+		routes = append(routes, route(site.Domain, obj{"handler": "subroute", "routes": inner}))
 	}
 
 	issuer := obj{"module": "acme"}

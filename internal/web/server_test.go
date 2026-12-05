@@ -338,3 +338,14 @@ func TestSSLPage(t *testing.T) {
 	e.expect(e.do("POST", "/ssl/99/request", origin, token), 404, "")
 	e.expect(e.do("POST", "/ssl/check", origin, token), 303, "/jobs/1")
 }
+
+func TestStagingRoutesAreProtected(t *testing.T) {
+	e := newEnv(t)
+	for _, path := range []string{"/sites/1/staging", "/sites/1/staging/password", "/sites/1/staging/push"} {
+		e.expect(e.do("POST", path, origin, nil), 303, "/login")
+	}
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/sites/1/staging/push", origin, nil), 403, "")
+	e.expect(e.do("POST", "/sites/99/staging", origin, url.Values{"csrf": {e.csrf("/sites")}}), 404, "")
+}

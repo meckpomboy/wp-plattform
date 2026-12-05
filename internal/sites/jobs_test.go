@@ -42,6 +42,9 @@ func (r *recorder) Run(ctx context.Context, c docker.Cmd) (string, error) {
 		}
 		return "[" + strings.Join(list, ",") + "]", nil
 	}
+	if strings.Contains(strings.Join(c.Args, " "), " option get blog_public") {
+		return "1\n", nil
+	}
 	return docker.Fake{}.Run(ctx, c)
 }
 
@@ -205,5 +208,60 @@ func TestNormalizeDomain(t *testing.T) {
 		if d, err := NormalizeDomain(bad); err == nil {
 			t.Fatalf("%q accepted as %q", bad, d)
 		}
+	}
+}
+
+func TestStagingCloneAndPush(t *testing.T) {
+	r := &recorder{}
+	s, job := runCreate(t, r)
+	if job.Status != jobs.Done {
+		t.Fatal(job.Log)
+	}
+	ctx := context.Background()
+	live, err := s.List(ctx)
+	if err != nil || len(live) != 1 {
+		t.Fatal(live, err)
+	}
+	id, password, err := s.Clone(ctx, live[0].ID)
+	if err != nil || password == "" {
+		t.Fatal(password, err)
+	}
+	if done := wait(t, s.queue, id); done.Status != jobs.Done {
+		t.Fatal(done.Log)
+	}
+	staging, err := s.Staging(ctx, live[0].ID)
+	if err != nil || staging == nil || staging.Status != Active || strings.Contains(staging.AuthHash, password) {
+		t.Fatal(staging, err)
+	}
+	args := r.args()
+	for _, want := range []string{"config shuffle-salts", "option update blog_public 0",
+		"search-replace //" + live[0].Domain + " //staging." + live[0].Domain} {
+		if !strings.Contains(args, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if _, _, err := s.Clone(ctx, staging.ID); err == nil {
+		t.Fatal("cloned a staging copy")
+	}
+
+	r.calls = nil
+	if id, err = s.Push(ctx, live[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if done := wait(t, s.queue, id); done.Status != jobs.Done {
+		t.Fatal(done.Log)
+	}
+	if !strings.Contains(r.args(), "--exclude=/wp-config.php --exclude=/"+stagingPluginPath) {
+		t.Fatal("push does not protect wp-config.php")
+	}
+
+	if id, err = s.Delete(ctx, live[0].ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if done := wait(t, s.queue, id); done.Status != jobs.Done {
+		t.Fatal(done.Log)
+	}
+	if left, _ := s.List(ctx); len(left) != 0 {
+		t.Fatal("staging not deleted", left)
 	}
 }

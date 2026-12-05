@@ -238,8 +238,8 @@ func (s *Service) backupAll(ctx context.Context, r *jobs.Run) error {
 	}
 	var failed []string
 	for _, site := range all {
-		if site.Status != Active {
-			continue
+		if site.Status != Active || site.Parent != 0 {
+			continue // staging is a copy of a site that is backed up
 		}
 		if _, err := s.backupStep(ctx, r, site, Daily); err != nil {
 			r.Note(err.Error())

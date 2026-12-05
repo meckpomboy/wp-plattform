@@ -12,6 +12,38 @@
   <form method="post" action="/sites/{{.Site.ID}}/cert"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Erneut prüfen</button></form>
 </section>
 {{end}}
+{{if .Live}}
+<p class="mut">Staging-Kopie von <a class="dom" href="/sites/{{.Live.ID}}">{{.Live.Domain}}</a>. Mails, Zahlungen, Webhooks und Cron sind abgeschaltet. Klonen und Live-Schalten stehen auf der Seite der Live-Site.</p>
+{{else if eq .Site.Status "active"}}
+<section>
+  <h2>Staging</h2>
+  {{if .Staging}}
+  <p><a class="dom" href="/sites/{{.Staging.ID}}">{{.Staging.Domain}}</a> {{template "sitestate" .Staging}}</p>
+  <form method="post" action="/sites/{{.Site.ID}}/staging/password"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Neues Zugangspasswort</button></form>
+  <details><summary>Live → Staging erneut klonen</summary>
+    <form class="narrow" method="post" action="/sites/{{.Site.ID}}/staging">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="f"><label class="check"><input type="checkbox" name="overwrite" value="1" required> Alle Änderungen in Staging werden überschrieben</label></div>
+      <button class="btn" type="submit">Erneut klonen</button>
+    </form>
+  </details>
+  {{if .BackupsEnabled}}
+  <details><summary>Staging → Live schalten</summary>
+    <p class="alert bad">Alle Dateien und die Datenbank von Live werden durch Staging ersetzt. Bei WooCommerce gehen Bestellungen, Kunden und Lagerstände seit dem letzten Klonen verloren. Vorher läuft ein Backup.</p>
+    <form class="narrow" method="post" action="/sites/{{.Site.ID}}/staging/push">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="f"><label for="push-domain">Zur Bestätigung <span class="dom">{{.Site.Domain}}</span> eintippen</label><input id="push-domain" name="domain" required autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+      <div class="f"><label for="push-code">Code aus der Authenticator-App</label><input id="push-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+      <button class="btn danger" type="submit">Live überschreiben</button>
+    </form>
+  </details>
+  {{end}}
+  {{else}}
+  <p class="mut">Kopie unter <span class="dom">staging.{{.Site.Domain}}</span>, mit Passwortschutz. Der DNS-Eintrag muss vorher auf den Server zeigen.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/staging"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Live → Staging klonen</button></form>
+  {{end}}
+</section>
+{{end}}
 <section>
   <h2>Backups</h2>
   {{if .BackupsEnabled}}
@@ -22,6 +54,7 @@
 </section>
 <section>
   <h2>Site löschen</h2>
+  {{if .Staging}}<p><b>Die Staging-Kopie wird mitgelöscht.</b></p>{{end}}
   <p>Container, Dateien, Datenbank und Route werden entfernt. {{if .BackupsEnabled}}Backups bleiben 30 Tage im Ziel.{{else}}<b>Es gibt kein Backup-Ziel: Das lässt sich nicht rückgängig machen.</b>{{end}}</p>
   <form class="narrow" method="post" action="/sites/{{.Site.ID}}/delete">
     <input type="hidden" name="csrf" value="{{.CSRF}}">

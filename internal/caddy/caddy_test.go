@@ -22,3 +22,16 @@ func TestCustomCertificate(t *testing.T) {
 		}
 	}
 }
+
+func TestStagingIsProtected(t *testing.T) {
+	config, err := Config(Settings{AdminDomain: "panel.example"},
+		[]Site{{Domain: "staging.a.example", Port: 18001, BasicUser: "staging", BasicHash: "$2a$12$hash"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(config)
+	auth, proxy := strings.Index(text, `"http_basic"`), strings.Index(text, "127.0.0.1:18001")
+	if auth < 0 || auth > proxy || !strings.Contains(text, "noindex") || !strings.Contains(text, `"delete":["Authorization"]`) {
+		t.Fatal(text)
+	}
+}

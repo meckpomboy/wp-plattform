@@ -248,8 +248,13 @@ func (s *Service) Sync(ctx context.Context) error {
 	}
 	var routes []caddy.Site
 	for _, site := range all {
-		if site.Status == Active {
-			routes = append(routes, caddy.Site{Domain: site.Domain, WWW: site.WWW, Port: site.Port,
+		// A staging copy without password is never published.
+		if site.Status == Active && (site.Parent == 0 || site.AuthHash != "") {
+			user := ""
+			if site.Parent != 0 {
+				user = StagingUser
+			}
+			routes = append(routes, caddy.Site{BasicUser: user, BasicHash: site.AuthHash, Domain: site.Domain, WWW: site.WWW, Port: site.Port,
 				Custom: s.uses(site.Domain, site.Domain), CustomWWW: site.WWW && s.uses(site.Domain, "www."+site.Domain)})
 		}
 	}
@@ -316,7 +321,16 @@ func (s *Service) remove(ctx context.Context, r *jobs.Run, site Site, p params) 
 			return err
 		}
 	}
-	err := r.Step(ctx, "Route, Container, Volume, Netz und Datenbank von "+site.Domain+" entfernen", 5*time.Minute,
+	staging, err := s.Staging(ctx, site.ID)
+	if err != nil {
+		return err
+	}
+	if staging != nil {
+		if err := s.remove(ctx, r, *staging, params{}); err != nil {
+			return err
+		}
+	}
+	err = r.Step(ctx, "Route, Container, Volume, Netz und Datenbank von "+site.Domain+" entfernen", 5*time.Minute,
 		func(ctx context.Context) error {
 			if err := s.teardown(ctx, site); err != nil {
 				return err

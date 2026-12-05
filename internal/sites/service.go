@@ -77,6 +77,8 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	q.Register(UpdateJob, "Plugins, Themes, Kern", svc.forSite(svc.update))
 	q.Register(CheckUpdatesJob, "Updates prüfen", svc.checkUpdates)
 	q.Register(CheckCertsJob, "Zertifikate lesen", svc.checkCerts)
+	q.Register(CloneJob, "Live → Staging klonen", svc.forSite(svc.clone))
+	q.Register(PushJob, "Staging → Live schalten", svc.forSite(svc.push))
 	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
 	return svc
 }

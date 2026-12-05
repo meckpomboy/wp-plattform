@@ -249,6 +249,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - **Abnahme:** Ein neu angelegter Benutzer kann sich mit der angezeigten Kombination anmelden. Nach „Passwort neu setzen“ gilt das alte nicht mehr. Das Passwort steht in keinem Log.
 
 ### 7.8 Staging
+- Stand der Umsetzung: Alle Abschaltungen stecken in einem mu-Plugin (`wpp-staging.php`), die Datenbank wird dafür nicht verändert. Beim Live-Schalten bleiben `wp-config.php` von Live und dieses Plugin außen vor. Die WooCommerce-Warnung steht immer da. Nächtliche Backups laufen nur für Live-Sites. „Staging gleich mitanlegen“ im Formular „Neue Site“ fehlt noch.
 - „Live → Staging klonen“: vorher DNS-Check für `staging.<domain>`; DB-Dump importieren, Volume kopieren, `wp search-replace --all-tables-with-prefix --skip-columns=guid` (alte URL → `staging.<domain>`, auch `www` und JSON-escapte URLs), `blog_public=0` und `X-Robots-Tag: noindex`.
 - Staging ist **immer per Basic-Auth** geschützt (Caddy; Passwort einmalig angezeigt, nur der Hash gespeichert) und hat eigene DB-Zugangsdaten und Salts.
 - Beim Klonen werden Mailversand (mu-plugin, Filter `pre_wp_mail`), automatische Updates, Zahlungsarten, Webhooks, Cron und geplante WooCommerce-Aktionen deaktiviert.

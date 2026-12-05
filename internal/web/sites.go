@@ -93,7 +93,21 @@ func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, 
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, status, "site", page{Title: site.Domain, Site: &site, Busy: busy, Error: problem,
+	staging, err := s.sites.Staging(r.Context(), site.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var live *sites.Site
+	if site.Parent != 0 {
+		parent, err := s.sites.Get(r.Context(), site.Parent)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		live = &parent
+	}
+	s.render(w, r, status, "site", page{Title: site.Domain, Site: &site, Busy: busy, Error: problem, Staging: staging, Live: live,
 		Backups: backups, BackupsEnabled: s.sites.BackupsEnabled()})
 }
 
