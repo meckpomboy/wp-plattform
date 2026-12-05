@@ -158,8 +158,10 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	a := auth.New(st, box)
 	queue, plan := newQueue(st, a)
 	options := siteOptions(cfg)
-	options.Library = &packages.Library{DB: st.DB, Dir: filepath.Join(cfg.DataDir, "packages"), Exists: packages.ExistsAtWPOrg}
+	options.Library = &packages.Library{DB: st.DB, Dir: filepath.Join(cfg.DataDir, "packages"), Exists: packages.ExistsAtWPOrg,
+		Search: packages.SearchWPOrg}
 	manager := sites.New(st, box, queue, options)
+	plan = append(plan, jobs.Daily{Kind: sites.CheckUpdatesJob, Hour: 5})
 	if manager.BackupsEnabled() {
 		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, Hour: 3})
 	}

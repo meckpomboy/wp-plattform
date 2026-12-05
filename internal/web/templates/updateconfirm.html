@@ -1,0 +1,10 @@
+{{define "content"}}
+<h1>Updates einspielen</h1>
+<ul>{{range .Updates}}<li><b class="dom">{{.Slug}}</b> {{.NewVersion}} auf {{range $i, $s := .Sites}}{{if $i}}, {{end}}<span class="dom">{{$s.Domain}}</span>{{end}}</li>{{end}}</ul>
+<p>Je Site läuft eine Aufgabe: Backup, Update, Prüfaufruf.</p>
+<form method="post" action="/updates/start">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{range .Updates}}<input type="hidden" name="item" value="{{.Key}}">{{end}}
+  <button class="btn p" type="submit">Aktualisieren</button> <a href="/updates">Abbrechen</a>
+</form>
+{{end}}

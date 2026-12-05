@@ -42,6 +42,7 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:9px 11px;bo
 .alert{border:1px solid currentColor;border-radius:3px;padding:10px 12px;font-size:14px;margin:0}
 .alert.bad{background:var(--badbg);color:var(--bad)}
 .menubtn{display:none}
+.auto{width:auto;max-width:100%}
 input[type=checkbox]{width:auto}
 input.small{width:90px}
 textarea{font-family:var(--mono);font-size:14px}

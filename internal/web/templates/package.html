@@ -1,0 +1,24 @@
+{{define "content"}}
+<div class="actions"><h1>{{.Package.Name}}</h1><a href="/pakete">Zur Bibliothek</a></div>
+<p class="mut">{{if eq .Package.Kind "theme"}}Theme{{else}}Plugin{{end}} · {{if eq .Package.Source "zip"}}eigenes ZIP{{else}}wordpress.org{{end}} · <span class="dom">{{.Package.Slug}}</span></p>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if .Versions}}<section><h2>Versionen</h2><table><tbody>{{range $i, $v := .Versions}}<tr><td><b>{{$v.Version}}</b>{{if eq $i 0}} <span class="mut">neueste</span>{{end}}</td><td>{{$v.Uploaded.Format "02.01.2006, 15:04"}}</td></tr>{{end}}</tbody></table></section>{{end}}
+<section>
+  <h2>Genutzt in</h2>
+  <table><tbody>
+    {{range .Templates}}<tr><td>Vorlage <a href="/vorlagen/{{.ID}}">{{.Name}}</a></td><td></td></tr>{{end}}
+    {{range .Items}}<tr><td><a class="dom" href="/sites/{{.SiteID}}">{{.Domain}}</a></td><td>{{.Version}}{{if .NewVersion}} <span class="tag bad">{{.NewVersion}} verfügbar</span>{{end}}</td></tr>{{end}}
+  </tbody></table>
+  <p class="mut">Sites nach dem Stand der letzten <a href="/updates">Update-Prüfung</a>.</p>
+</section>
+<section>
+  <h2>Auf einer Site installieren</h2>
+  <form class="narrow" method="post" action="/pakete/{{.Package.ID}}/install">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="site">Site</label><select id="site" name="site">{{range .Sites}}<option value="{{.ID}}">{{.Domain}}</option>{{end}}</select></div>
+    <div class="f"><label class="check"><input type="checkbox" name="activate" value="1" checked> nach der Installation aktivieren</label></div>
+    <button class="btn p" type="submit">Installieren</button>
+    <p class="mut">Vorher läuft ein Backup. Eine vorhandene Installation wird ersetzt.</p>
+  </form>
+</section>
+{{end}}

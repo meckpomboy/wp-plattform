@@ -163,7 +163,7 @@ certs(id, domain, kind[le|custom], not_after, issuer, sans_json, path_crt, path_
 backups(id, site_id, snapshot_id, kind[daily|manual|pre-restore|pre-update|pre-push|final], size, created_at)
 jobs(id, kind, site_id, params_json, status[queued|running|done|failed], log, created_at, started_at, finished_at)
                             -- params_json ohne Klartext-Secrets
-updates(site_id, kind[core|plugin|theme], slug, current_version, new_version, checked_at)
+inventory(site_id, kind[core|plugin|theme], slug, version, new_version, checked_at)  -- new_version leer = aktuell
 audit_log(id, user_id, action, target, ip, ts)
 vulns(id, site_id, package_slug, installed_version, fixed_in, severity, cvss, title, ref_url, checked_at)
 settings(key, value)        -- ACME-Mail, ACME-CA, Backup-Zeit, Aufbewahrung, Admin-Domain, Wordfence-API-Key (verschlüsselt), …
@@ -218,7 +218,8 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Eigene Plugins und Themes als ZIP hochladen, mit Versionen. Version und Name werden aus dem Plugin-Header bzw. `style.css` gelesen.
 - wordpress.org-Pakete per Slug eintragen. Beim Speichern prüft das Panel per wordpress.org-API, ob es den Slug gibt.
 - Pakete auf bestehenden Sites installieren und aktualisieren: Die ZIP wird über stdin (`docker exec -i -u www-data … tee`) nach `/tmp` im Container geschrieben, damit sie auf dem Host nur für root lesbar bleibt; dann folgt `wp plugin install /tmp/x.zip --force [--activate]` als `www-data`.
-- Ansicht „Genutzt in“: Vorlagen und Sites.
+- Ansicht „Genutzt in“: Vorlagen und Sites (Stand der letzten Update-Prüfung).
+- wordpress.org lässt sich in der Bibliothek durchsuchen; die Abfrage macht das Panel, nicht der Browser.
 - Seite „Updates“: eine Zeile pro Paket über alle Sites, Auswahl, Bestätigung mit Versionen und Sites, dann ein Job je Site. Die Versionshistorie steht auf der Paketseite.
 - **Abnahme:** Eine hochgeladene ZIP lässt sich einer Vorlage zuordnen und landet beim Anlegen einer Site aktiviert dort. Eine neue Version lässt sich per Klick auf einer bestehenden Site einspielen.
 

@@ -412,3 +412,22 @@ func (s *Service) RunCron(ctx context.Context) {
 		}
 	}
 }
+
+// TemplatesUsing names the templates that contain the package.
+func (s *Service) TemplatesUsing(ctx context.Context, packageID int64) ([]Template, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT "+templateColumns+
+		" FROM templates WHERE id IN (SELECT template_id FROM template_packages WHERE package_id = ?) ORDER BY name", packageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Template
+	for rows.Next() {
+		t, err := scanTemplate(rows)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, t)
+	}
+	return all, rows.Err()
+}

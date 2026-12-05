@@ -139,6 +139,27 @@ enabled = true
 port = $ssh_port
 backend = systemd
 JAIL
+# WordPress logins are only limited here: 5 POSTs to wp-login.php in 10 minutes.
+# The pattern is tied to the field order of Caddy, so request data cannot fake an address.
+cat > /etc/fail2ban/filter.d/wpp-wplogin.conf <<'FILTER'
+[Definition]
+failregex = "request":\{"remote_ip":"[^"]*","remote_port":"\d*","client_ip":"<HOST>","proto":"[^"]*","method":"POST","host":"[^"]*","uri":"/+wp-login\.php
+datepattern = "ts":{EPOCH}
+FILTER
+cat >> /etc/fail2ban/jail.d/wpp.conf <<'JAIL'
+
+[wpp-wplogin]
+enabled = true
+filter = wpp-wplogin
+backend = polling
+logpath = /var/log/wpp/caddy/access.log
+port = http,https
+maxretry = 5
+findtime = 10m
+bantime = 1h
+JAIL
+install -d -m 0750 /var/log/wpp/caddy
+touch /var/log/wpp/caddy/access.log
 systemctl enable fail2ban
 systemctl restart fail2ban
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'

@@ -39,6 +39,33 @@ type Library struct {
 	DB     *sql.DB
 	Dir    string
 	Exists func(ctx context.Context, kind, slug string) (bool, error)
+	Search func(ctx context.Context, kind, term string) ([]Hit, error)
+}
+
+// Version is one uploaded version of a package.
+type Version struct {
+	Version  string
+	Uploaded time.Time
+}
+
+// Versions returns the history, newest first.
+func (l *Library) Versions(ctx context.Context, id int64) ([]Version, error) {
+	rows, err := l.DB.QueryContext(ctx, "SELECT version, uploaded_at FROM package_versions WHERE package_id = ? ORDER BY id DESC", id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Version
+	for rows.Next() {
+		var v Version
+		var at int64
+		if err := rows.Scan(&v.Version, &at); err != nil {
+			return nil, err
+		}
+		v.Uploaded = time.Unix(at, 0)
+		all = append(all, v)
+	}
+	return all, rows.Err()
 }
 
 const columns = `p.id, p.kind, p.source, p.slug, p.name,

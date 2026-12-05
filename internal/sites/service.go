@@ -73,6 +73,7 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	q.Register(BackupJob, "Backup", svc.forSite(svc.backupSite))
 	q.Register(RestoreJob, "Wiederherstellen", svc.forSite(svc.restore))
 	q.Register(UpdateJob, "Plugins, Themes, Kern", svc.forSite(svc.update))
+	q.Register(CheckUpdatesJob, "Updates prüfen", svc.checkUpdates)
 	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
 	return svc
 }
@@ -84,6 +85,10 @@ type params struct {
 	Final  bool   `json:"final,omitempty"` // back up before deleting
 	Action string `json:"action,omitempty"`
 	Name   string `json:"name,omitempty"`
+
+	Items    []string `json:"items,omitempty"` // "kind|slug" of a batch update
+	Package  int64    `json:"package,omitempty"`
+	Activate bool     `json:"activate,omitempty"`
 }
 
 // List returns all sites ordered by domain.

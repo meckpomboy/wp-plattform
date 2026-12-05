@@ -1,0 +1,18 @@
+{{define "content"}}
+<div class="actions"><h1>Updates</h1>
+  <form method="post" action="/updates/check"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Jetzt prüfen</button></form></div>
+<p class="mut">Eine Zeile pro Paket, über alle Sites. Geprüft wird täglich um 05:00. Vorher läuft je Site ein Backup, danach ein Prüfaufruf.</p>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if not .BackupsEnabled}}<p class="alert bad">Ohne Backup-Ziel sind Updates gesperrt.</p>{{end}}
+{{if .Updates}}
+<form method="post" action="/updates">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <section><table>
+    <thead><tr><th scope="col">Paket</th><th scope="col">Neue Version</th><th scope="col">Betroffene Sites</th></tr></thead>
+    <tbody>{{range .Updates}}<tr><td><label class="check"><input type="checkbox" name="item" value="{{.Key}}" checked> <span class="dom">{{.Slug}}</span> <span class="mut">{{if eq .Kind "core"}}Kern{{else if eq .Kind "theme"}}Theme{{else}}Plugin{{end}}</span></label></td>
+      <td>{{.NewVersion}}</td><td>{{range .Sites}}<div class="dom">{{.Domain}} <span class="mut">{{.Version}}</span></div>{{end}}</td></tr>{{end}}</tbody>
+  </table></section>
+  <button class="btn p" type="submit">Ausgewählte aktualisieren …</button>
+</form>
+{{else}}<section><p class="mut">Keine offenen Updates bekannt.</p></section>{{end}}
+{{end}}
