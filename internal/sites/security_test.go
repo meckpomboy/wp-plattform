@@ -50,6 +50,12 @@ func TestSecurityCheck(t *testing.T) {
 	if found, _ = s.Vulnerabilities(ctx); len(found) != 0 {
 		t.Fatal("stale finding", found)
 	}
+	if err := s.Harden(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if site, err := s.Get(ctx, 1); err != nil || !site.SystemCron {
+		t.Fatal("system cron not set", err)
+	}
 	if state, err := s.HardeningState(ctx); err != nil || len(state) != 1 {
 		t.Fatal(state, err)
 	}

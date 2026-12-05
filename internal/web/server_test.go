@@ -358,6 +358,7 @@ func TestSecurityPage(t *testing.T) {
 	e.passwordStep()
 	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
 	e.expect(e.do("POST", "/sicherheit/schluessel", origin, nil), 403, "")
+	e.expect(e.do("POST", "/sicherheit/haerten/1", origin, nil), 403, "")
 	token := e.csrf("/sicherheit")
 	const key = "secret-wordfence-key-123456"
 	e.expect(e.do("POST", "/sicherheit/schluessel", origin, url.Values{"csrf": {token}, "key": {"a b"}}), 422, "")

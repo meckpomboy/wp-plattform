@@ -80,6 +80,28 @@ func (s *Service) hardening(ctx context.Context, site Site) error {
 	return err
 }
 
+// Harden locks the file editor and moves WP-Cron to the panel. Protected copies
+// stay without cron.
+func (s *Service) Harden(ctx context.Context, id int64) error {
+	site, err := s.idle(ctx, id)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, wpTimeout)
+	defer cancel()
+	for _, name := range []string{"DISALLOW_FILE_EDIT", "DISABLE_WP_CRON"} {
+		if err := s.quietWP(ctx, site, "config", "set", name, "true", "--raw"); err != nil {
+			return err
+		}
+	}
+	if site.AuthHash == "" {
+		if _, err := s.db.ExecContext(ctx, "UPDATE sites SET system_cron = 1 WHERE id = ?", id); err != nil {
+			return err
+		}
+	}
+	return s.hardening(ctx, site)
+}
+
 // checkSecurity reads the hardening state and matches the inventory with the feed.
 func (s *Service) checkSecurity(ctx context.Context, r *jobs.Run) error {
 	all, err := s.List(ctx)

@@ -84,3 +84,17 @@ func (s *Server) securityKey(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/sicherheit", http.StatusSeeOther)
 	}
 }
+
+// securityHarden switches the hardening of one site on.
+func (s *Server) securityHarden(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.site(w, r)
+	if !ok {
+		return
+	}
+	if err := s.sites.Harden(r.Context(), site.ID); err != nil {
+		message, status := problemText(r, err)
+		s.renderSecurity(w, r, status, message)
+		return
+	}
+	http.Redirect(w, r, "/sicherheit", http.StatusSeeOther)
+}

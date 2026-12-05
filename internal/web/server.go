@@ -170,6 +170,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sicherheit", s.security)
 	mux.HandleFunc("POST /sicherheit/pruefen", s.securityCheck)
 	mux.HandleFunc("POST /sicherheit/schluessel", s.securityKey)
+	mux.HandleFunc("POST /sicherheit/haerten/{id}", s.securityHarden)
 	mux.HandleFunc("GET /ssl", s.ssl)
 	mux.HandleFunc("POST /ssl/check", s.sslCheck)
 	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)

@@ -21,11 +21,12 @@
   <h2>Härtung</h2>
   <p class="mut">Für alle Sites gilt: kein PHP in uploads, Sicherheits-Header, xmlrpc.php gesperrt.</p>
   {{if .Hardening}}<table>
-    <thead><tr><th scope="col">Site</th><th scope="col">Datei-Editor gesperrt</th><th scope="col">WP-Cron durch Aufrufe aus</th><th scope="col">Stand</th></tr></thead>
+    <thead><tr><th scope="col">Site</th><th scope="col">Datei-Editor gesperrt</th><th scope="col">WP-Cron durch Aufrufe aus</th><th scope="col">Stand</th><th scope="col"></th></tr></thead>
     <tbody>{{range .Hardening}}<tr><td><a class="dom" href="/sites/{{.SiteID}}">{{.Domain}}</a></td>
       <td>{{if .NoFileEdit}}<span class="tag done">ja</span>{{else}}<span class="tag bad">nein</span>{{end}}</td>
       <td>{{if .NoWebCron}}<span class="tag done">ja</span>{{else}}<span class="tag bad">nein</span>{{end}}</td>
-      <td class="mut">{{.Checked.Format "02.01. 15:04"}}</td></tr>{{end}}</tbody>
+      <td class="mut">{{.Checked.Format "02.01. 15:04"}}</td>
+      <td>{{if not (and .NoFileEdit .NoWebCron)}}<form method="post" action="/sicherheit/haerten/{{.SiteID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn" type="submit" aria-label="Härtung für {{.Domain}} einschalten">Härtung einschalten</button></form>{{end}}</td></tr>{{end}}</tbody>
   </table>{{else}}<p class="mut">Noch nicht gelesen.</p>{{end}}
 </section>
 <section>
