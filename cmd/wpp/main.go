@@ -4,6 +4,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -122,6 +123,7 @@ func siteOptions(cfg config.Config) sites.Options {
 		CheckDNS:     sites.CheckDNS,
 		CheckCert:    sites.CheckCert(cfg.ACMEStaging),
 		CheckSite:    sites.CheckSite,
+		ReadCert:     sites.ReadCert,
 		DataDir:      cfg.DataDir,
 		EnvFile:      cfg.EnvFile,
 	}
@@ -132,6 +134,9 @@ func siteOptions(cfg config.Config) sites.Options {
 		o.Docker = docker.Fake{}
 		o.CheckDNS = func(context.Context, string, []string) error { return nil }
 		o.CheckCert = func(context.Context, string) error { return nil }
+		o.ReadCert = func(context.Context, string) (*x509.Certificate, error) {
+			return nil, errors.New("im Entwicklungsmodus nicht lesbar")
+		}
 		o.CheckSite = func(context.Context, string, int) error { return nil }
 		o.Restic = backup.Fake{}
 	}
@@ -161,7 +166,8 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	options.Library = &packages.Library{DB: st.DB, Dir: filepath.Join(cfg.DataDir, "packages"), Exists: packages.ExistsAtWPOrg,
 		Search: packages.SearchWPOrg}
 	manager := sites.New(st, box, queue, options)
-	plan = append(plan, jobs.Daily{Kind: sites.CheckUpdatesJob, Hour: 5})
+	plan = append(plan, jobs.Daily{Kind: sites.CheckUpdatesJob, Hour: 5},
+		jobs.Daily{Kind: sites.CheckCertsJob, Hour: 6})
 	if manager.BackupsEnabled() {
 		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, Hour: 3})
 	}

@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -73,8 +74,11 @@ func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 		CheckCert: func(context.Context, string) error { return nil },
 		CheckSite: func(context.Context, string, int) error { return nil },
 		DataDir:   t.TempDir(),
-		Restic:    restic,
-		Library:   &packages.Library{DB: st.DB, Dir: t.TempDir()},
+		ReadCert: func(context.Context, string) (*x509.Certificate, error) {
+			return &x509.Certificate{NotAfter: time.Now().Add(90 * 24 * time.Hour)}, nil
+		},
+		Restic:  restic,
+		Library: &packages.Library{DB: st.DB, Dir: t.TempDir()},
 	})
 	id, err := s.Create(context.Background(), Input{Domain: "shop.example.com", Title: "Shop", AdminUser: "chef",
 		AdminEmail: "chef@example.com", MemLimit: 512, PHPVersion: "8.4", TemplateID: 2})

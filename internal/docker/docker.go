@@ -26,6 +26,8 @@ type Cmd struct {
 	Input   io.Reader     // replaces Stdin for large data
 	Output  io.Writer     // receives standard output without the size limit
 	Timeout time.Duration // default 2 minutes
+
+	WithStderr bool // return standard error too, for "docker logs"
 }
 
 // Runner executes docker commands. Tests and development mode use a fake.
@@ -55,6 +57,9 @@ func (CLI) Run(ctx context.Context, c Cmd) (string, error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if c.Output != nil {
 		cmd.Stdout = c.Output
+	}
+	if c.WithStderr {
+		cmd.Stderr = cmd.Stdout // the same writer, so exec serializes the writes
 	}
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.buf.String())

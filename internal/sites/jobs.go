@@ -58,7 +58,7 @@ func (s *Service) create(ctx context.Context, r *jobs.Run, site Site, _ params) 
 		defer cancel()
 		var undo error
 		if created {
-			r.Note("Rollback: bereits Angelegtes wird entfernt")
+			r.Rollback("Rollback: bereits Angelegtes wird entfernt")
 			undo = s.teardown(cleanup, site)
 		}
 		if undo == nil {
@@ -133,22 +133,6 @@ func (s *Service) create(ctx context.Context, r *jobs.Run, site Site, _ params) 
 		}
 	}
 	return nil
-}
-
-// certificate reloads Caddy, which retries the issuance, and records the result.
-func (s *Service) certificate(ctx context.Context, r *jobs.Run, site Site) error {
-	err := r.Step(ctx, "Zertifikat prüfen", 90*time.Second, func(ctx context.Context) error {
-		if err := s.Sync(ctx); err != nil {
-			return err
-		}
-		return s.CheckCert(ctx, site.Domain)
-	})
-	message := ""
-	if err != nil {
-		message = err.Error()
-	}
-	_, dbErr := s.db.ExecContext(context.WithoutCancel(ctx), "UPDATE sites SET cert_error = ? WHERE id = ?", message, site.ID)
-	return errors.Join(err, dbErr)
 }
 
 // mustBeFree protects foreign resources: the rollback removes everything with these names.
@@ -265,7 +249,8 @@ func (s *Service) Sync(ctx context.Context) error {
 	var routes []caddy.Site
 	for _, site := range all {
 		if site.Status == Active {
-			routes = append(routes, caddy.Site{Domain: site.Domain, WWW: site.WWW, Port: site.Port})
+			routes = append(routes, caddy.Site{Domain: site.Domain, WWW: site.WWW, Port: site.Port,
+				Custom: s.uses(site.Domain, site.Domain), CustomWWW: site.WWW && s.uses(site.Domain, "www."+site.Domain)})
 		}
 	}
 	config, err := caddy.Config(s.Caddy, routes)
@@ -341,6 +326,9 @@ func (s *Service) remove(ctx context.Context, r *jobs.Run, site Site, p params) 
 				return err
 			}
 			if _, err := s.db.ExecContext(ctx, "DELETE FROM backups WHERE site_id = ?", site.ID); err != nil {
+				return err
+			}
+			if err := s.forgetCert(ctx, site); err != nil {
 				return err
 			}
 			_, err := s.db.ExecContext(ctx, "DELETE FROM sites WHERE id = ?", site.ID)

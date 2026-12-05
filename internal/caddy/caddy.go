@@ -19,6 +19,9 @@ type Site struct {
 	Domain string
 	WWW    bool
 	Port   int
+
+	// Served with the uploaded certificate /certs/<domain>.{crt,key}.
+	Custom, CustomWWW bool
 }
 
 // Settings are the global values of the configuration.
@@ -33,7 +36,15 @@ type obj = map[string]any
 // Config renders the JSON configuration. It is always complete, never a patch.
 func Config(s Settings, sites []Site) ([]byte, error) {
 	routes := []obj{route(s.AdminDomain, proxy("127.0.0.1:8090"))}
+	files, skip := []obj{}, []string{}
 	for _, site := range sites {
+		if site.Custom {
+			files = append(files, obj{"certificate": "/certs/" + site.Domain + ".crt", "key": "/certs/" + site.Domain + ".key"})
+			skip = append(skip, site.Domain)
+		}
+		if site.CustomWWW {
+			skip = append(skip, "www."+site.Domain)
+		}
 		if site.WWW {
 			routes = append(routes, route("www."+site.Domain, obj{
 				"handler": "static_response", "status_code": 301,
@@ -63,6 +74,16 @@ func Config(s Settings, sites []Site) ([]byte, error) {
 	if s.ACMEStaging {
 		issuer["ca"] = stagingCA
 	}
+	server := obj{
+		"listen": []string{":443"},
+		"routes": routes,
+		"logs":   obj{"default_logger_name": "wpp"},
+	}
+	tlsApp := obj{"automation": obj{"policies": []obj{{"issuers": []obj{issuer}}}}}
+	if len(files) > 0 {
+		server["automatic_https"] = obj{"skip_certificates": skip}
+		tlsApp["certificates"] = obj{"load_files": files}
+	}
 	return json.Marshal(obj{
 		"admin": obj{"listen": adminSocket},
 		"logging": obj{"logs": obj{
@@ -73,12 +94,8 @@ func Config(s Settings, sites []Site) ([]byte, error) {
 			},
 		}},
 		"apps": obj{
-			"http": obj{"servers": obj{"wpp": obj{
-				"listen": []string{":443"},
-				"routes": routes,
-				"logs":   obj{"default_logger_name": "wpp"},
-			}}},
-			"tls": obj{"automation": obj{"policies": []obj{{"issuers": []obj{issuer}}}}},
+			"http": obj{"servers": obj{"wpp": server}},
+			"tls":  tlsApp,
 		},
 	})
 }

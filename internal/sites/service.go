@@ -4,6 +4,7 @@ package sites
 import (
 	"context"
 	"crypto/rand"
+	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -38,6 +39,7 @@ type Options struct {
 	CheckDNS     func(ctx context.Context, adminDomain string, domains []string) error
 	CheckCert    func(ctx context.Context, domain string) error
 	CheckSite    func(ctx context.Context, domain string, port int) error
+	ReadCert     func(ctx context.Context, domain string) (*x509.Certificate, error)
 	Restic       backup.Runner // nil without a backup target
 	DataDir      string        // dumps and temporary restores
 	EnvFile      string        // saved with the panel backup
@@ -74,6 +76,7 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	q.Register(RestoreJob, "Wiederherstellen", svc.forSite(svc.restore))
 	q.Register(UpdateJob, "Plugins, Themes, Kern", svc.forSite(svc.update))
 	q.Register(CheckUpdatesJob, "Updates prüfen", svc.checkUpdates)
+	q.Register(CheckCertsJob, "Zertifikate lesen", svc.checkCerts)
 	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
 	return svc
 }

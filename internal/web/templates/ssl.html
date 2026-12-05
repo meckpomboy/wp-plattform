@@ -1,0 +1,28 @@
+{{define "content"}}
+<div class="actions"><h1>SSL</h1>
+  <form method="post" action="/ssl/check"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Alle lesen</button></form></div>
+<p class="mut">Let's-Encrypt-Zertifikate erneuert Caddy selbst. Gelesen wird täglich um 06:00.</p>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<section><table>
+  <thead><tr><th scope="col">Domain</th><th scope="col">Zertifikat</th><th scope="col">Gültig bis</th><th scope="col"></th></tr></thead>
+  <tbody>{{range .Certs}}<tr>
+    <td><span class="dom">{{.Domain}}</span>{{if not .SiteID}} <span class="mut">Panel</span>{{end}}</td>
+    <td>{{if .Custom}}eigenes{{else}}Let's Encrypt{{end}}{{if .Issuer}} <span class="mut">{{.Issuer}}</span>{{end}}</td>
+    <td>{{if .NotAfter.IsZero}}<span class="mut">noch nicht gelesen</span>{{else}}{{.NotAfter.Format "02.01.2006"}}{{end}}
+      {{if .Warning}} <span class="tag bad">{{.Warning}}</span>{{end}}{{if .Error}}<div class="tag bad">{{.Error}}</div>{{end}}</td>
+    <td>{{if .Main}}
+      <form method="post" action="/ssl/{{.SiteID}}/request"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn" type="submit" aria-label="Zertifikat für {{.Domain}} jetzt anfordern">Jetzt anfordern</button></form>
+      <details><summary>Eigenes Zertifikat</summary>
+        <form class="narrow" method="post" action="/ssl/{{.SiteID}}/upload" enctype="multipart/form-data">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <div class="f"><label for="cert{{.SiteID}}">Zertifikat (PEM)</label><input id="cert{{.SiteID}}" type="file" name="cert" required></div>
+          <div class="f"><label for="key{{.SiteID}}">Privater Schlüssel (PEM, ohne Passwort)</label><input id="key{{.SiteID}}" type="file" name="key" required></div>
+          <div class="f"><label for="chain{{.SiteID}}">Zwischenzertifikate (optional)</label><input id="chain{{.SiteID}}" type="file" name="chain"></div>
+          <button class="btn p" type="submit">Hochladen</button>
+        </form>
+        {{if .Custom}}<form method="post" action="/ssl/{{.SiteID}}/remove"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn" type="submit">Zurück zu Let's Encrypt</button></form>{{end}}
+      </details>
+    {{end}}</td>
+  </tr>{{end}}</tbody>
+</table></section>
+{{end}}

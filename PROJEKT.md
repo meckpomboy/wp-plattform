@@ -159,7 +159,7 @@ templates(id, name, locale, timezone, permalink, remove_samples, woocommerce,
 template_packages(template_id, package_id, activate, position)
 packages(id, kind[plugin|theme], source[wporg|zip], slug, name, created_at)
 package_versions(id, package_id, version, path, sha256, uploaded_at)   -- nur source=zip
-certs(id, domain, kind[le|custom], not_after, issuer, sans_json, path_crt, path_key, status, last_error, updated_at)
+certs(domain, issuer, not_before, not_after, last_error, updated_at)  -- eigene Zertifikate: Dateien certs/<domain>.{crt,key}
 backups(id, site_id, snapshot_id, kind[daily|manual|pre-restore|pre-update|pre-push|final], size, created_at)
 jobs(id, kind, site_id, params_json, status[queued|running|done|failed], log, created_at, started_at, finished_at)
                             -- params_json ohne Klartext-Secrets
@@ -212,6 +212,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Die ACME-CA ist einstellbar (Staging-Endpunkt für Tests).
 - **Eigenes Zertifikat hochladen:** Zertifikat, Schlüssel und optional die Kette. Das Panel prüft, ob Schlüssel und Zertifikat zusammenpassen (`tls.X509KeyPair`), ob die Domain abgedeckt ist (`VerifyHostname`) und wann das Zertifikat abläuft.
 - Warnung in der Übersicht: bei Let's Encrypt, wenn weniger als ein Viertel der Laufzeit übrig ist; bei eigenen Zertifikaten 30 Tage vor Ablauf.
+- Ein eigenes Zertifikat gehört zur Site-Domain. Deckt es `www` nicht ab, bleibt `www` bei Let's Encrypt. „Zurück zu Let's Encrypt“ löscht die Dateien.
 - **Abnahme:** Wenn DNS falsch zeigt, siehst du eine klare Fehlermeldung. Nach der Korrektur und „Jetzt anfordern“ ist das Zertifikat aktiv. Ein hochgeladenes Zertifikat wird ausgeliefert, und Caddy fordert für diese Domain kein LE-Zertifikat an.
 
 ### 7.5 Paket-Bibliothek

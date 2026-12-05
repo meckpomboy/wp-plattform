@@ -63,7 +63,7 @@ func newEnv(t *testing.T) *env {
 		Search: func(context.Context, string, string) ([]packages.Hit, error) {
 			return []packages.Hit{{Slug: "contact-form-7", Name: "<script>x</script>", Installs: 5}}, nil
 		}}
-	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}, Library: library})
+	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}, Library: library, DataDir: t.TempDir()})
 	app, err := New(config.Config{Origin: origin}, e.svc, e.queue, manager)
 	if err != nil {
 		t.Fatal(err)
@@ -324,4 +324,17 @@ func TestSearchAndUpdates(t *testing.T) {
 	token := e.csrf("/updates")
 	e.expect(e.do("POST", "/updates/start", origin, url.Values{"csrf": {token}, "item": {"plugin|invented"}}), 422, "")
 	e.expect(e.do("POST", "/updates/check", origin, url.Values{"csrf": {token}}), 303, "/jobs/1")
+}
+
+func TestSSLPage(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("GET", "/ssl", "", nil), 303, "/login")
+	e.expect(e.do("POST", "/ssl/1/upload", origin, nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("GET", "/ssl", "", nil), 200, "")
+	e.expect(e.do("POST", "/ssl/check", origin, nil), 403, "")
+	token := url.Values{"csrf": {e.csrf("/ssl")}}
+	e.expect(e.do("POST", "/ssl/99/request", origin, token), 404, "")
+	e.expect(e.do("POST", "/ssl/check", origin, token), 303, "/jobs/1")
 }

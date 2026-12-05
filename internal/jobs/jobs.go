@@ -244,7 +244,10 @@ func (r *Run) Step(ctx context.Context, name string, timeout time.Duration, fn f
 }
 
 // Note adds a free text line, for example about a rollback.
-func (r *Run) Note(text string) { r.write("↺ " + clean(text)) }
+func (r *Run) Note(text string) { r.write("· " + clean(text)) }
+
+// Rollback marks the point from which a job undoes its steps.
+func (r *Run) Rollback(text string) { r.write("↺ " + clean(text)) }
 
 func (r *Run) write(line string) {
 	if _, err := r.q.db.ExecContext(r.ctx, "UPDATE jobs SET log = log || ? WHERE id = ? AND length(log) < ?",

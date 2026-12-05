@@ -86,6 +86,8 @@ type page struct {
 	Hits        []packages.Hit
 	Query, Kind string
 	Searched    bool
+
+	Certs []sites.DomainCert
 }
 
 type ctxKey struct{}
@@ -102,7 +104,7 @@ type Server struct {
 // New parses the templates and returns the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package"} {
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl"} {
 		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -151,6 +153,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /updates", s.confirmUpdates)
 	mux.HandleFunc("POST /updates/check", s.checkUpdates)
 	mux.HandleFunc("POST /updates/start", s.startUpdates)
+	mux.HandleFunc("GET /ssl", s.ssl)
+	mux.HandleFunc("POST /ssl/check", s.sslCheck)
+	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)
+	mux.HandleFunc("POST /ssl/{id}/upload", s.sslUpload)
+	mux.HandleFunc("POST /ssl/{id}/remove", s.sslRemove)
 	mux.HandleFunc("GET /vorlagen", s.templateList)
 	mux.HandleFunc("GET /vorlagen/{id}", s.templateForm)
 	mux.HandleFunc("POST /vorlagen/{id}", s.templateSave)
@@ -160,7 +167,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}/restore/{backup}", s.restoreForm)
 	mux.HandleFunc("POST /sites/{id}/restore/{backup}", s.restore)
 	for _, item := range nav[1:] {
-		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen", "/updates"}, item.Path) {
+		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen", "/updates", "/ssl"}, item.Path) {
 			continue
 		}
 		mux.HandleFunc("GET "+item.Path, func(w http.ResponseWriter, r *http.Request) {
@@ -356,7 +363,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.CSRF = sess.CSRF
 		if sess.MFADone {
 			p.User, p.Nav, p.Path, p.Section = sess.Username, nav, r.URL.Path, r.URL.Path
-			for _, section := range []string{"/jobs", "/sites", "/vorlagen", "/pakete", "/updates"} {
+			for _, section := range []string{"/jobs", "/sites", "/vorlagen", "/pakete", "/updates", "/ssl"} {
 				if strings.HasPrefix(p.Path, section+"/") {
 					p.Section = section
 				}
