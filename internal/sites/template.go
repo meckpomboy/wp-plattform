@@ -284,7 +284,7 @@ func (s *Service) applyTemplate(ctx context.Context, r *jobs.Run, site Site) err
 	for _, p := range wanted {
 		output, err := s.installPackage(ctx, site, p.Package, p.Activate)
 		if err != nil {
-			return fmt.Errorf("Paket %s: %w", p.Slug, err)
+			return fmt.Errorf("Paket %s: %w. WP-CLI meldete: %s", p.Slug, err, tail(output))
 		}
 		if err := s.verifyPackage(ctx, site, p); err != nil {
 			return fmt.Errorf("%w. WP-CLI meldete: %s", err, tail(output))
@@ -373,12 +373,28 @@ func (s *Service) installPackage(ctx context.Context, site Site, p packages.Pack
 		}
 		defer s.run(context.WithoutCancel(ctx), "exec", "-u", "www-data", site.container(), "rm", "-f", source)
 	}
-	args := []string{p.Kind, "install", source, "--force"}
-	if activate {
-		args = append(args, "--activate")
+	// Installing needs no plugin code. With it loaded, a plugin can end WP-CLI
+	// without output and without an error code, and nothing gets installed.
+	output, err := s.wp(ctx, site, "", p.Kind, "install", source, "--force", "--skip-plugins", "--skip-themes")
+	if err != nil || !activate {
+		return output, err
 	}
-	return s.wp(ctx, site, "", args...)
+	// Activation needs the other plugins (dependencies). The first load after
+	// activating another plugin may end early, so try again.
+	wanted := TemplatePackage{Package: p, Activate: true}
+	for attempt := 1; ; attempt++ {
+		out, err := s.wp(ctx, site, "", p.Kind, "activate", p.Slug)
+		output += out
+		if err == nil {
+			err = s.verifyPackage(ctx, site, wanted)
+		}
+		if err == nil || attempt == activateAttempts {
+			return output, err
+		}
+	}
 }
+
+const activateAttempts = 3
 
 // RunCron runs due WordPress events every five minutes, one site after another.
 // Sites with a pending job are skipped.

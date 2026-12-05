@@ -144,14 +144,22 @@ func TestCreate(t *testing.T) {
 func TestTemplateIsApplied(t *testing.T) {
 	r := &recorder{}
 	_, job := runCreate(t, r)
-	for _, want := range []string{"wp language core install de_DE --activate", "wp plugin install wp-mail-smtp --force --activate",
-		"wp plugin install woocommerce --force --activate", "wp config set DISABLE_WP_CRON true --raw"} {
+	for _, want := range []string{"wp language core install de_DE --activate", "wp plugin install wp-mail-smtp --force --skip-plugins --skip-themes",
+		"wp plugin install woocommerce --force --skip-plugins --skip-themes", "wp plugin activate woocommerce", "wp config set DISABLE_WP_CRON true --raw"} {
 		if !strings.Contains(r.args(), want) {
 			t.Errorf("missing %q", want)
 		}
 	}
 	if job.Status != jobs.Done {
 		t.Fatal(job.Log)
+	}
+}
+
+func TestActivationIsRetried(t *testing.T) {
+	r := &recorder{broken: "woocommerce"}
+	runCreate(t, r)
+	if n := strings.Count(r.args(), "wp plugin activate woocommerce"); n != activateAttempts {
+		t.Fatalf("%d activation attempts", n)
 	}
 }
 
