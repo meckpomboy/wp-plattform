@@ -1,1 +1,59 @@
 # WP-Plattform
+
+Schlankes, selbst gehostetes Panel zur Verwaltung von WordPress- und WooCommerce-Sites auf **einem** Ubuntu-Server. Bedienungsvorbild ist Plesk, die Leitlinien sind: benutzerfreundlich, zuverlässig, sicher, wenig bewegliche Teile.
+
+> **Status: in Entwicklung, noch nicht für den Produktivbetrieb.** Das Panel kann derzeit noch keine Sites anlegen.
+
+## Stand
+
+Vorhanden:
+
+- Anmeldung mit Passwort und TOTP (2FA), Sitzungen, CSRF-Schutz, Begrenzung der Anmeldeversuche
+- Verschlüsselte Ablage von Geheimnissen in SQLite (AES-256-GCM)
+- Aufgaben-System mit Warteschlange, Live-Protokoll und täglicher Panel-Wartung
+
+In Arbeit:
+
+- Installationsskript `deploy/install.sh` (auf einem Server noch nicht getestet, installiert das Panel selbst noch nicht)
+
+Geplant: Sites und Domains, SSL, Paket-Bibliothek und Vorlagen, Updates, Staging, WordPress-Benutzer, Backups. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
+
+## Technik
+
+Go als einzelnes Binary (ohne CGO), SQLite, serverseitiges HTML ohne Node und CDN. Auf dem Server dazu Docker, Caddy, MariaDB und restic.
+
+## Lokal ausprobieren
+
+Voraussetzung ist Go in der in `go.mod` genannten Version. Der Entwicklungsmodus braucht kein Docker und legt seine Daten in `.wpp-dev/` ab. Authentifizierung und CSRF-Schutz bleiben auch hier aktiv.
+
+PowerShell:
+
+```powershell
+$env:WPP_DEV = "1"
+go run ./cmd/wpp user add admin   # Passwort setzen, TOTP-Schlüssel in die Authenticator-App übernehmen
+go run ./cmd/wpp serve
+```
+
+Linux und macOS:
+
+```bash
+export WPP_DEV=1
+go run ./cmd/wpp user add admin
+go run ./cmd/wpp serve
+```
+
+Das Panel läuft dann unter <http://127.0.0.1:8090>.
+
+## Entwickeln
+
+```bash
+go build ./cmd/wpp
+go test ./...
+go vet ./...
+gofmt -l .
+```
+
+## Dokumente
+
+- [PROJEKT.md](PROJEKT.md): verbindliche Spezifikation mit Architektur und Sicherheitsmodell
+- [docs/entwurf.html](docs/entwurf.html): klickbarer UI-Entwurf mit Beispieldaten (herunterladen und im Browser öffnen)
