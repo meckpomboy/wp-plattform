@@ -1,62 +1,94 @@
 # WP-Plattform
 
-Schlankes, selbst gehostetes Panel zur Verwaltung von WordPress- und WooCommerce-Sites auf **einem** Ubuntu-Server. Bedienungsvorbild ist Plesk, die Leitlinien sind: benutzerfreundlich, zuverlässig, sicher, wenig bewegliche Teile.
+**Selbst gehostetes Panel für WordPress- und WooCommerce-Sites auf einem Ubuntu-Server.**
 
-> **Status: in Entwicklung, noch nicht für den Produktivbetrieb.** Sites, Backups und Wiederherstellung werden auf einem Test-VPS erprobt.
+![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-E95420?logo=ubuntu&logoColor=white)
+![Status](https://img.shields.io/badge/Status-in%20Entwicklung-orange)
 
-## Stand
+Bedienungsvorbild ist Plesk. Die Leitlinien: benutzerfreundlich, zuverlässig, sicher, wenig bewegliche Teile.
 
-Vorhanden:
+> [!WARNING]
+> **Noch nicht für den Produktivbetrieb.** Die Funktionen werden auf einem Test-VPS erprobt. Die Abnahme einschließlich Neuaufbau aus dem Backup steht aus, und ein unabhängiges Sicherheitsreview gab es nicht.
 
-- Anmeldung mit Passwort und TOTP (2FA), Sitzungen, CSRF-Schutz, Begrenzung der Anmeldeversuche
-- Verschlüsselte Ablage von Geheimnissen in SQLite (AES-256-GCM)
-- Aufgaben-System mit Warteschlange, Live-Protokoll und täglicher Panel-Wartung
-- WordPress-Sites anlegen und löschen (eigener Container, Netz und Datenbank je Site, HTTPS über Caddy)
-- Tägliche und manuelle Backups mit restic, Wiederherstellung per Klick
-- Plugins, Themes und Kern pro Site verwalten, mit Backup vor und Prüfung nach jedem Update
-- WordPress-Benutzer anlegen, ändern und löschen
-- Paket-Bibliothek (eigene ZIPs und Suche bei wordpress.org) und Vorlagen für neue Sites
-- Staging mit Passwortschutz; Live-Schalten wahlweise nur Dateien oder alles
-- Geschützte Testkopie auf beliebiger Domain
-- Lücken-Prüfung (Wordfence Intelligence), Härtungsstatus und gesperrte Adressen
-- Datenbank je Site: SQL-Dump und Adminer unter eigener Adresse
-- Einstellungen: Zertifikats-Mail, Backup-Zeit und Aufbewahrung, Passwort und 2FA, Panel-Benutzer
-- SSL-Übersicht mit Ablaufwarnung, erneutem Anfordern und eigenen Zertifikaten
-- Seite „Updates“ über alle Sites, Sperre gegen Passwort-Raten an `wp-login.php` (fail2ban)
+## Funktionen
 
-In Arbeit:
+| Bereich | Was das Panel kann |
+|---|---|
+| **Sites** | Anlegen und löschen, je Site eigener Container, eigenes Netz und eigene Datenbank, Vorlagen für neue Sites |
+| **WordPress** | Plugins, Themes, Kern und Benutzer verwalten, Updates über alle Sites, Backup davor und Prüfaufruf danach |
+| **Pakete** | Bibliothek für eigene ZIPs und Suche bei wordpress.org |
+| **Staging** | Passwortgeschützte Kopie, live schalten nur Dateien oder alles, Testkopie auf anderer Domain |
+| **Backups** | Täglich und auf Knopfdruck mit restic, Wiederherstellung per Klick, einstellbare Aufbewahrung |
+| **SSL** | Automatisch über Let's Encrypt, eigene Zertifikate, Übersicht mit Ablaufwarnung |
+| **Datenbank** | SQL-Dump und Adminer unter eigener Adresse |
+| **Sicherheit** | Lücken-Prüfung (Wordfence Intelligence), Härtung, fail2ban-Anzeige |
+| **Panel** | Anmeldung mit 2FA, Benutzerverwaltung, Aufgaben mit Live-Protokoll, Einstellungen |
 
-- Installationsskript `deploy/install.sh` für Ubuntu 24.04 (wird auf einem Test-VPS erprobt)
+## Architektur
 
-Offen: Abnahme einschließlich Neuaufbau aus dem Backup. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
-
-## Technik
-
-Go als einzelnes Binary (ohne CGO), SQLite, serverseitiges HTML ohne Node und CDN. Auf dem Server dazu Docker, Caddy, MariaDB und restic.
-
-## Lokal ausprobieren
-
-Voraussetzung ist Go in der in `go.mod` genannten Version. Der Entwicklungsmodus braucht kein Docker und legt seine Daten in `.wpp-dev/` ab. Authentifizierung und CSRF-Schutz bleiben auch hier aktiv.
-
-PowerShell:
-
-```powershell
-$env:WPP_DEV = "1"
-go run ./cmd/wpp user add admin   # Passwort setzen, TOTP-Schlüssel in die Authenticator-App übernehmen
-go run ./cmd/wpp serve
+```mermaid
+flowchart LR
+    Internet((Internet)) -->|80 / 443| Caddy
+    Caddy -->|admin-domain| Panel["Panel (Go)"]
+    Caddy -->|db.admin-domain| Proxy["Adminer-Proxy"]
+    Caddy -->|site-domain| Site["WordPress-Container<br>je Site"]
+    Proxy --> Adminer["Adminer<br>nur bei Bedarf"]
+    Panel --> SQLite[(SQLite)]
+    Panel -->|steuert| Site
+    Site --> MariaDB[(MariaDB)]
+    Adminer --> MariaDB
+    Panel -->|restic| Storage[(Backup-Ziel)]
 ```
 
-Linux und macOS:
+Das Panel ist ein einziges Go-Binary ohne CGO, mit serverseitigem HTML ohne Node und CDN. Auf dem Server kommen Docker, Caddy, MariaDB und restic dazu.
+
+## Sicherheit
+
+- Panel, Adminer und Site-Ports sind nur auf `127.0.0.1` erreichbar, nach außen geht alles über Caddy.
+- Geheimnisse liegen in SQLite nur verschlüsselt (AES-256-GCM).
+- CSRF-Token und Origin-Prüfung, Begrenzung der Anmeldeversuche, erneuter TOTP-Code für heikle Aktionen.
+- Adminer läuft nie unter der Adresse des Panels.
+
+> [!IMPORTANT]
+> Das Panel läuft als Root-Dienst, weil es Docker steuert. Alle Panel-Benutzer sind Administratoren.
+
+## Installation
+
+**Voraussetzungen**
+
+- Frischer Server mit Ubuntu 24.04 und Root-Zugang per SSH
+- DNS-Einträge für `<admin-domain>` und `db.<admin-domain>` auf den Server
+- Optional für Backups: eine Hetzner Storage Box (SFTP)
 
 ```bash
-export WPP_DEV=1
-go run ./cmd/wpp user add admin
-go run ./cmd/wpp serve
+git clone https://github.com/meckpomboy/wp-plattform.git
+cd wp-plattform/deploy
+sudo ./install.sh              # --acme-staging zum Testen, --harden-ssh nur mit hinterlegtem SSH-Schlüssel
+sudo wpp user add <name>       # der TOTP-Schlüssel wird nur einmal angezeigt
 ```
 
-Das Panel läuft dann unter <http://127.0.0.1:8090>.
+Das Skript fragt Admin-Domain, E-Mail für Let's Encrypt und optional das Backup-Ziel ab.
 
-## Entwickeln
+> [!CAUTION]
+> Bewahre `/etc/wpp/secret.key` und `/etc/wpp/restic.pass` außerhalb des Servers auf. Ohne sie lässt sich kein Backup wiederherstellen.
+
+**Aktualisieren**
+
+```bash
+cd wp-plattform && git pull
+cd deploy && sudo ./install.sh
+```
+
+## Entwicklung
+
+Voraussetzung ist Go in der Version aus `go.mod`. Der Entwicklungsmodus braucht kein Docker und legt seine Daten in `.wpp-dev/` ab. Anmeldung und CSRF-Schutz bleiben auch hier aktiv.
+
+```bash
+export WPP_DEV=1                    # PowerShell: $env:WPP_DEV = "1"
+go run ./cmd/wpp user add admin
+go run ./cmd/wpp serve              # http://127.0.0.1:8090
+```
 
 ```bash
 go build ./cmd/wpp
@@ -67,5 +99,7 @@ gofmt -l .
 
 ## Dokumente
 
-- [PROJEKT.md](PROJEKT.md): verbindliche Spezifikation mit Architektur und Sicherheitsmodell
+- [PROJEKT.md](PROJEKT.md): verbindliche Spezifikation mit Architektur, Sicherheitsmodell und Meilensteinen
 - [docs/entwurf.html](docs/entwurf.html): klickbarer UI-Entwurf mit Beispieldaten (herunterladen und im Browser öffnen)
+
+Daten zu Sicherheitslücken: [Wordfence Intelligence](https://www.wordfence.com/threat-intel/).
