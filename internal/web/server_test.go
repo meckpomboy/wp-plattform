@@ -341,7 +341,7 @@ func TestSSLPage(t *testing.T) {
 
 func TestStagingRoutesAreProtected(t *testing.T) {
 	e := newEnv(t)
-	for _, path := range []string{"/sites/1/staging", "/sites/1/staging/password", "/sites/1/staging/push"} {
+	for _, path := range []string{"/sites/1/staging", "/sites/1/staging/password", "/sites/1/staging/push", "/sites/1/copy"} {
 		e.expect(e.do("POST", path, origin, nil), 303, "/login")
 	}
 	e.passwordStep()

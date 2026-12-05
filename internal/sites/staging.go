@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ var stagingPlugin string
 const (
 	CloneJob = "staging-clone"
 	PushJob  = "staging-push"
+	CopyJob  = "site-copy"
 )
 
 // PrePush is the backup of the live site made before staging replaces it.
@@ -116,8 +118,8 @@ func (s *Service) pair(ctx context.Context, liveID int64) (Site, *Site, error) {
 }
 
 // both queues a job for the live site and blocks the staging copy as well.
-func (s *Service) both(ctx context.Context, kind string, live, staging Site) (int64, error) {
-	job, err := s.enqueue(ctx, kind, live, params{})
+func (s *Service) both(ctx context.Context, kind string, live, staging Site, p params) (int64, error) {
+	job, err := s.enqueue(ctx, kind, live, p)
 	if err != nil {
 		return 0, err
 	}
@@ -143,36 +145,46 @@ func (s *Service) Clone(ctx context.Context, liveID int64) (job int64, password 
 		}
 		staging = &created
 	}
-	job, err = s.both(ctx, CloneJob, live, *staging)
+	job, err = s.both(ctx, CloneJob, live, *staging, params{})
 	return job, password, err
 }
 
-// ResetStagingPassword replaces the Basic-Auth password right away.
-func (s *Service) ResetStagingPassword(ctx context.Context, liveID int64) (string, error) {
-	_, staging, err := s.pair(ctx, liveID)
+// ResetStagingPassword replaces the Basic-Auth password right away: of the site
+// itself if it is a test copy, otherwise of its staging copy. It returns the
+// protected domain too.
+func (s *Service) ResetStagingPassword(ctx context.Context, id int64) (domain, secret string, err error) {
+	target, err := s.idle(ctx, id)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if staging == nil {
-		return "", ErrNotFound
+	if target.AuthHash == "" {
+		_, staging, err := s.pair(ctx, id)
+		if err != nil {
+			return "", "", err
+		}
+		if staging == nil {
+			return "", "", ErrNotFound
+		}
+		target = *staging
 	}
 	password, hash, err := newStagingPassword()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if _, err := s.db.ExecContext(ctx, "UPDATE sites SET auth_hash = ? WHERE id = ?", hash, staging.ID); err != nil {
-		return "", err
+	if _, err := s.db.ExecContext(ctx, "UPDATE sites SET auth_hash = ? WHERE id = ?", hash, target.ID); err != nil {
+		return "", "", err
 	}
 	if err := s.Sync(ctx); err != nil {
 		// Caddy kept the old configuration, so the old password stays.
-		_, undo := s.db.ExecContext(context.WithoutCancel(ctx), "UPDATE sites SET auth_hash = ? WHERE id = ?", staging.AuthHash, staging.ID)
-		return "", errors.Join(err, undo)
+		_, undo := s.db.ExecContext(context.WithoutCancel(ctx), "UPDATE sites SET auth_hash = ? WHERE id = ?", target.AuthHash, target.ID)
+		return "", "", errors.Join(err, undo)
 	}
-	return password, nil
+	return target.Domain, password, nil
 }
 
-// Push queues replacing the live site with the staging copy.
-func (s *Service) Push(ctx context.Context, liveID int64) (int64, error) {
+// Push queues replacing the live site with the staging copy. With filesOnly the
+// live database stays.
+func (s *Service) Push(ctx context.Context, liveID int64, filesOnly bool) (int64, error) {
 	if !s.BackupsEnabled() {
 		return 0, ErrNoBackups
 	}
@@ -183,7 +195,44 @@ func (s *Service) Push(ctx context.Context, liveID int64) (int64, error) {
 	if staging == nil {
 		return 0, ErrNotFound
 	}
-	return s.both(ctx, PushJob, live, *staging)
+	p := params{}
+	if filesOnly {
+		p.Action = pushFiles
+	}
+	return s.both(ctx, PushJob, live, *staging, p)
+}
+
+const pushFiles = "files"
+
+// Copy queues an independent test copy of a site on any other domain. It is
+// protected like a staging copy. The password is returned only here.
+func (s *Service) Copy(ctx context.Context, sourceID int64, domain string) (job int64, target, password string, err error) {
+	source, err := s.idle(ctx, sourceID)
+	if err != nil {
+		return 0, "", "", err
+	}
+	in := source.Input
+	in.WWW, in.TemplateID = false, 0
+	if in.Domain, err = NormalizeDomain(domain); err != nil {
+		return 0, "", "", err
+	}
+	password, hash, err := newStagingPassword()
+	if err != nil {
+		return 0, "", "", err
+	}
+	site, err := insert(ctx, s.db, s.Caddy.AdminDomain, in, time.Now())
+	if err != nil {
+		return 0, "", "", err
+	}
+	sealed := s.box.Seal([]byte(randomHex(24)), crypto.AAD("sites", "db_pass_enc", site.ID))
+	if _, err := s.db.ExecContext(ctx, "UPDATE sites SET db_pass_enc = ?, auth_hash = ? WHERE id = ?", sealed, hash, site.ID); err != nil {
+		return 0, "", "", err
+	}
+	if job, err = s.enqueue(ctx, CopyJob, site, params{Source: sourceID}); err != nil {
+		return 0, "", "", err
+	}
+	_, err = s.db.ExecContext(ctx, "UPDATE sites SET job_id = ? WHERE id = ?", job, sourceID)
+	return job, site.Domain, password, err
 }
 
 // copyFiles mirrors one site volume into another inside a throwaway container.
@@ -271,13 +320,28 @@ func (s *Service) protect(ctx context.Context, staging Site) error {
 	return nil
 }
 
-// clone copies live to staging. The route is added only after the protection.
-func (s *Service) clone(ctx context.Context, r *jobs.Run, live Site, _ params) (err error) {
+// clone copies live to its staging site.
+func (s *Service) clone(ctx context.Context, r *jobs.Run, live Site, _ params) error {
 	staging, err := s.Staging(ctx, live.ID)
 	if err != nil || staging == nil {
 		return errors.Join(err, errors.New("keine Staging-Site angelegt"))
 	}
-	site := *staging
+	return s.mirror(ctx, r, live, *staging)
+}
+
+// copy fills a new test copy from its source site.
+func (s *Service) copy(ctx context.Context, r *jobs.Run, site Site, p params) error {
+	source, err := s.Get(ctx, p.Source)
+	if err != nil {
+		_, dbErr := s.db.ExecContext(context.WithoutCancel(ctx), "DELETE FROM sites WHERE id = ?", site.ID)
+		return errors.Join(err, dbErr)
+	}
+	return s.mirror(ctx, r, source, site)
+}
+
+// mirror copies files and database of live into the protected site. The route is
+// added only after the protection.
+func (s *Service) mirror(ctx context.Context, r *jobs.Run, live, site Site) (err error) {
 	fresh := site.Status == Creating
 	created := false
 	defer func() {
@@ -288,14 +352,14 @@ func (s *Service) clone(ctx context.Context, r *jobs.Run, live Site, _ params) (
 		defer cancel()
 		var undo error
 		if created {
-			r.Rollback("Rollback: die Staging-Kopie wird entfernt")
+			r.Rollback("Rollback: die Kopie wird entfernt")
 			undo = s.teardown(cleanup, site)
 		}
 		if undo == nil {
 			_, undo = s.db.ExecContext(cleanup, "DELETE FROM sites WHERE id = ?", site.ID)
 		}
 		if undo != nil {
-			r.Note("Rollback unvollständig, bitte die Staging-Site löschen: " + undo.Error())
+			r.Note("Rollback unvollständig, bitte die Kopie löschen: " + undo.Error())
 			_ = s.setStatus(cleanup, site.ID, Failed)
 		}
 	}()
@@ -328,7 +392,7 @@ func (s *Service) clone(ctx context.Context, r *jobs.Run, live Site, _ params) (
 			return s.maria.Create(ctx, site.database(), site.dbUser(), password)
 		})
 	} else {
-		step("Staging anhalten", time.Minute, func(ctx context.Context) error {
+		step("Kopie anhalten", time.Minute, func(ctx context.Context) error {
 			return s.run(ctx, "stop", site.container())
 		})
 	}
@@ -340,7 +404,7 @@ func (s *Service) clone(ctx context.Context, r *jobs.Run, live Site, _ params) (
 		return s.copyFiles(ctx, live, site, "wp-config.php", stagingPluginPath)
 	})
 	step("Datenbank kopieren", time.Hour, func(ctx context.Context) error { return s.copyDatabase(ctx, live, site) })
-	step("Staging-Container starten", 3*time.Minute, func(ctx context.Context) error {
+	step("Container der Kopie starten", 3*time.Minute, func(ctx context.Context) error {
 		if fresh {
 			if err := s.startContainer(ctx, site); err != nil {
 				return err
@@ -370,14 +434,14 @@ func (s *Service) clone(ctx context.Context, r *jobs.Run, live Site, _ params) (
 		return err
 	}
 	if certErr := s.certificate(ctx, r, site); certErr != nil {
-		r.Note("Warnung: " + certErr.Error() + ". Die Staging-Site bleibt bestehen, die Prüfung lässt sich wiederholen.")
+		r.Note("Warnung: " + certErr.Error() + ". Die Kopie bleibt bestehen, die Prüfung lässt sich wiederholen.")
 	}
 	return nil
 }
 
 // push replaces files and database of the live site with those of staging.
 // wp-config.php and the staging protection stay where they are.
-func (s *Service) push(ctx context.Context, r *jobs.Run, live Site, _ params) error {
+func (s *Service) push(ctx context.Context, r *jobs.Run, live Site, p params) error {
 	staging, err := s.Staging(ctx, live.ID)
 	if err != nil || staging == nil {
 		return errors.Join(err, errors.New("keine Staging-Site vorhanden"))
@@ -385,6 +449,9 @@ func (s *Service) push(ctx context.Context, r *jobs.Run, live Site, _ params) er
 	safety, err := s.backupStep(ctx, r, live, PrePush)
 	if err != nil {
 		return err // without a backup nothing is overwritten
+	}
+	if p.Action == pushFiles {
+		return s.restoreOnFailure(ctx, r, live, safety, s.pushContent(ctx, r, *staging, live))
 	}
 	var public string
 	err = r.Step(ctx, "Einstellungen von Live merken", time.Minute, func(ctx context.Context) error {
@@ -429,6 +496,58 @@ func (s *Service) push(ctx context.Context, r *jobs.Run, live Site, _ params) er
 			return s.CheckSite(ctx, live.Domain, live.Port)
 		})
 	}
+	return s.restoreOnFailure(ctx, r, live, safety, err)
+}
+
+// pushContent brings themes, plugins and uploads of staging to live. The live
+// database stays, and so do uploads that only exist on live.
+func (s *Service) pushContent(ctx context.Context, r *jobs.Run, staging, live Site) error {
+	if err := r.Step(ctx, "Live anhalten", time.Minute, func(ctx context.Context) error {
+		return s.run(ctx, "stop", live.container())
+	}); err != nil {
+		return err
+	}
+	err := r.Step(ctx, "Themes, Plugins und Uploads übertragen", time.Hour, func(ctx context.Context) error {
+		for _, dir := range []struct {
+			path   string
+			mirror bool
+		}{{"wp-content/themes", true}, {"wp-content/plugins", true}, {"wp-content/uploads", false}} {
+			if err := s.copyDir(ctx, staging, live, dir.path, dir.mirror); err != nil {
+				return fmt.Errorf("%s: %w", dir.path, err)
+			}
+		}
+		return nil
+	})
+	// Start the container again even after a failure.
+	start := r.Step(context.WithoutCancel(ctx), "Live starten", time.Minute, func(ctx context.Context) error {
+		return s.run(ctx, "start", live.container())
+	})
+	if err := errors.Join(err, start); err != nil {
+		return err
+	}
+	return r.Step(ctx, "Startseite und Anmeldung prüfen", time.Minute, func(ctx context.Context) error {
+		return s.CheckSite(ctx, live.Domain, live.Port)
+	})
+}
+
+// copyDir copies one directory between site volumes. With mirror, files missing
+// at the source are deleted at the target.
+func (s *Service) copyDir(ctx context.Context, from, to Site, dir string, mirror bool) error {
+	args := []string{"run", "--rm", "--pull", "never", "--network", "none",
+		"-v", from.volume() + ":/src:ro", "-v", to.volume() + ":/dst",
+		"--entrypoint", "rsync", "wpp-wordpress:php" + to.PHPVersion,
+		"-a", "--numeric-ids", "--ignore-missing-args"}
+	if mirror {
+		args = append(args, "--delete")
+	}
+	// Without the trailing slash a missing source directory is simply skipped.
+	_, err := s.Docker.Run(ctx, docker.Cmd{Timeout: 30 * time.Minute,
+		Args: append(args, "/src/"+dir, "/dst/"+path.Dir(dir)+"/")})
+	return err
+}
+
+// restoreOnFailure puts the backup back if the push failed.
+func (s *Service) restoreOnFailure(ctx context.Context, r *jobs.Run, live Site, safety Backup, err error) error {
 	if err == nil {
 		return nil
 	}

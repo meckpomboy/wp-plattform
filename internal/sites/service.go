@@ -79,6 +79,7 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	q.Register(CheckCertsJob, "Zertifikate lesen", svc.checkCerts)
 	q.Register(CloneJob, "Live → Staging klonen", svc.forSite(svc.clone))
 	q.Register(PushJob, "Staging → Live schalten", svc.forSite(svc.push))
+	q.Register(CopyJob, "Testkopie anlegen", svc.forSite(svc.copy))
 	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
 	return svc
 }
@@ -94,6 +95,7 @@ type params struct {
 	Items    []string `json:"items,omitempty"` // "kind|slug" of a batch update
 	Package  int64    `json:"package,omitempty"`
 	Activate bool     `json:"activate,omitempty"`
+	Source   int64    `json:"source,omitempty"` // site a test copy is made from
 }
 
 // List returns all sites ordered by domain.

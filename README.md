@@ -16,7 +16,8 @@ Vorhanden:
 - Plugins, Themes und Kern pro Site verwalten, mit Backup vor und Prüfung nach jedem Update
 - WordPress-Benutzer anlegen, ändern und löschen
 - Paket-Bibliothek (eigene ZIPs und Suche bei wordpress.org) und Vorlagen für neue Sites
-- Staging-Kopie mit Passwortschutz, Klonen und Live-Schalten
+- Staging mit Passwortschutz; Live-Schalten wahlweise nur Dateien oder alles
+- Geschützte Testkopie auf beliebiger Domain
 - SSL-Übersicht mit Ablaufwarnung, erneutem Anfordern und eigenen Zertifikaten
 - Seite „Updates“ über alle Sites, Sperre gegen Passwort-Raten an `wp-login.php` (fail2ban)
 

@@ -251,7 +251,7 @@ func (s *Service) Sync(ctx context.Context) error {
 		// A staging copy without password is never published.
 		if site.Status == Active && (site.Parent == 0 || site.AuthHash != "") {
 			user := ""
-			if site.Parent != 0 {
+			if site.AuthHash != "" {
 				user = StagingUser
 			}
 			routes = append(routes, caddy.Site{BasicUser: user, BasicHash: site.AuthHash, Domain: site.Domain, WWW: site.WWW, Port: site.Port,

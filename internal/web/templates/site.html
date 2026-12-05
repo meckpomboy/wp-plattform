@@ -15,6 +15,10 @@
 {{if .Live}}
 <p class="mut">Staging-Kopie von <a class="dom" href="/sites/{{.Live.ID}}">{{.Live.Domain}}</a>. Mails, Zahlungen, Webhooks und Cron sind abgeschaltet. Klonen und Live-Schalten stehen auf der Seite der Live-Site.</p>
 {{else if eq .Site.Status "active"}}
+{{if .Site.AuthHash}}
+<p class="mut">Testkopie mit Passwortschutz. Mails, Zahlungen, Webhooks und Cron sind abgeschaltet.</p>
+<form method="post" action="/sites/{{.Site.ID}}/staging/password"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Neues Zugangspasswort</button></form>
+{{end}}
 <section>
   <h2>Staging</h2>
   {{if .Staging}}
@@ -29,12 +33,18 @@
   </details>
   {{if .BackupsEnabled}}
   <details><summary>Staging → Live schalten</summary>
-    <p class="alert bad">Alle Dateien und die Datenbank von Live werden durch Staging ersetzt. Bei WooCommerce gehen Bestellungen, Kunden und Lagerstände seit dem letzten Klonen verloren. Vorher läuft ein Backup.</p>
+    <p>Vorher läuft ein Backup von Live.</p>
     <form class="narrow" method="post" action="/sites/{{.Site.ID}}/staging/push">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="f">
+        <label class="check"><input type="radio" name="mode" value="files" required> Nur Dateien: Themes, Plugins und Uploads</label>
+        <div class="mut">Die Datenbank von Live bleibt, also Bestellungen, Seiteninhalte und Einstellungen. Ein anderes Theme oder neue Plugins musst du auf Live selbst aktivieren. Themes und Plugins, die es nur auf Live gibt, werden entfernt.</div>
+        <label class="check"><input type="radio" name="mode" value="all"> Alles: Dateien und Datenbank</label>
+        <div class="alert bad">Live wird vollständig ersetzt. Bestellungen, Kunden, Inhalte und Lagerstände seit dem letzten Klonen gehen verloren.</div>
+      </div>
       <div class="f"><label for="push-domain">Zur Bestätigung <span class="dom">{{.Site.Domain}}</span> eintippen</label><input id="push-domain" name="domain" required autocomplete="off" spellcheck="false" autocapitalize="off"></div>
       <div class="f"><label for="push-code">Code aus der Authenticator-App</label><input id="push-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
-      <button class="btn danger" type="submit">Live überschreiben</button>
+      <button class="btn danger" type="submit">Live schalten</button>
     </form>
   </details>
   {{end}}
@@ -42,6 +52,15 @@
   <p class="mut">Kopie unter <span class="dom">staging.{{.Site.Domain}}</span>, mit Passwortschutz. Der DNS-Eintrag muss vorher auf den Server zeigen.</p>
   <form method="post" action="/sites/{{.Site.ID}}/staging"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Live → Staging klonen</button></form>
   {{end}}
+</section>
+<section>
+  <h2>Testkopie auf anderer Domain</h2>
+  <p class="mut">Eigenständige Kopie mit allen Daten, passwortgeschützt und ohne Mails, Zahlungen und Cron. Der DNS-Eintrag muss vorher auf den Server zeigen. Ein Zurückschalten gibt es nicht.</p>
+  <form class="narrow" method="post" action="/sites/{{.Site.ID}}/copy">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="copy-domain">Neue Domain</label><input id="copy-domain" name="domain" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="test.beispiel.de"></div>
+    <button class="btn" type="submit">Kopie anlegen</button>
+  </form>
 </section>
 {{end}}
 <section>

@@ -160,6 +160,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /sites/{id}/staging", s.stagingClone)
 	mux.HandleFunc("POST /sites/{id}/staging/password", s.stagingPassword)
 	mux.HandleFunc("POST /sites/{id}/staging/push", s.stagingPush)
+	mux.HandleFunc("POST /sites/{id}/copy", s.siteCopy)
 	mux.HandleFunc("GET /ssl", s.ssl)
 	mux.HandleFunc("POST /ssl/check", s.sslCheck)
 	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)

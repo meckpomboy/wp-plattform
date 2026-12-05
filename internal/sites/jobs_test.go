@@ -245,7 +245,7 @@ func TestStagingCloneAndPush(t *testing.T) {
 	}
 
 	r.calls = nil
-	if id, err = s.Push(ctx, live[0].ID); err != nil {
+	if id, err = s.Push(ctx, live[0].ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if done := wait(t, s.queue, id); done.Status != jobs.Done {
@@ -254,6 +254,45 @@ func TestStagingCloneAndPush(t *testing.T) {
 	if !strings.Contains(r.args(), "--exclude=/wp-config.php --exclude=/"+stagingPluginPath) {
 		t.Fatal("push does not protect wp-config.php")
 	}
+
+	r.calls = nil
+	if id, err = s.Push(ctx, live[0].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if done := wait(t, s.queue, id); done.Status != jobs.Done {
+		t.Fatal(done.Log)
+	}
+	args = r.args()
+	if strings.Contains(args, "search-replace") || strings.Contains(args, "DROP DATABASE") ||
+		!strings.Contains(args, "--delete /src/wp-content/plugins /dst/wp-content/") ||
+		strings.Contains(args, "--delete /src/wp-content/uploads") {
+		t.Fatal("push of files touched too much", args)
+	}
+
+	id, domain, secret, err := s.Copy(ctx, live[0].ID, "test.other.example")
+	if err != nil || domain != "test.other.example" || secret == "" {
+		t.Fatal(domain, err)
+	}
+	if done := wait(t, s.queue, id); done.Status != jobs.Done {
+		t.Fatal(done.Log)
+	}
+	all, _ := s.List(ctx)
+	var copied Site
+	for _, site := range all {
+		if site.Domain == domain {
+			copied = site
+		}
+	}
+	if copied.Status != Active || copied.AuthHash == "" || copied.Parent != 0 {
+		t.Fatalf("copy not protected: %+v", copied)
+	}
+	if _, _, _, err := s.Copy(ctx, live[0].ID, live[0].Domain); err == nil {
+		t.Fatal("copied onto a used domain")
+	}
+	if id, err = s.Delete(ctx, copied.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s.queue, id)
 
 	if id, err = s.Delete(ctx, live[0].ID, false); err != nil {
 		t.Fatal(err)
