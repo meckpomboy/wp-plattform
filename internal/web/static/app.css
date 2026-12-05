@@ -36,12 +36,15 @@ section{border-top:1px solid var(--line);padding-top:16px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
 .f{margin-bottom:14px}
 label{display:block;font-size:13px;margin-bottom:5px}
-input,select{font:inherit;font-size:16px;width:100%;padding:9px 11px;border:1px solid var(--field);border-radius:3px;background:var(--panel);color:var(--ink)}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:9px 11px;border:1px solid var(--field);border-radius:3px;background:var(--panel);color:var(--ink)}
 .btn{font:inherit;font-weight:600;border:1px solid var(--field);background:var(--panel);color:var(--ink);padding:7px 14px;border-radius:3px;cursor:pointer}
 .btn.p{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .alert{border:1px solid currentColor;border-radius:3px;padding:10px 12px;font-size:14px;margin:0}
 .alert.bad{background:var(--badbg);color:var(--bad)}
 .menubtn{display:none}
+input[type=checkbox]{width:auto}
+input.small{width:90px}
+textarea{font-family:var(--mono);font-size:14px}
 .tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .tabs a{padding:6px 0;text-decoration:none;color:var(--ink)}
 .tabs a[aria-current]{box-shadow:inset 0 -3px var(--acc);font-weight:600}

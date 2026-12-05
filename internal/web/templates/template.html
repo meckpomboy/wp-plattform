@@ -1,0 +1,36 @@
+{{define "content"}}
+<div class="actions"><h1>{{if .Template.ID}}Vorlage {{.Template.Name}}{{else}}Neue Vorlage{{end}}</h1><a href="/vorlagen">Alle Vorlagen</a></div>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/vorlagen/{{if .Template.ID}}{{.Template.ID}}{{else}}new{{end}}">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="narrow">
+    <div class="f"><label for="name">Name</label><input id="name" name="name" value="{{.Template.Name}}" required maxlength="60"></div>
+    <div class="f"><label for="locale">Sprache</label><select id="locale" name="locale">{{range .Locales}}<option{{if eq . $.Template.Locale}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div class="f"><label for="timezone">Zeitzone</label><select id="timezone" name="timezone">{{range .Timezones}}<option{{if eq . $.Template.Timezone}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div class="f"><label for="permalink">Permalinks</label><input id="permalink" name="permalink" value="{{.Template.Permalink}}" required spellcheck="false"></div>
+    <div class="f"><label class="check"><input type="checkbox" name="samples" value="1"{{if .Template.RemoveSamples}} checked{{end}}> Beispielinhalte entfernen</label>
+      <label class="check"><input type="checkbox" name="woocommerce" value="1"{{if .Template.WooCommerce}} checked{{end}}> WooCommerce installieren</label>
+      <label class="check"><input type="checkbox" name="nofileedit" value="1"{{if .Template.NoFileEdit}} checked{{end}}> Datei-Editor im WP-Admin sperren</label>
+      <label class="check"><input type="checkbox" name="cron" value="1"{{if .Template.SystemCron}} checked{{end}}> WP-Cron alle 5 Minuten durch das Panel</label></div>
+  </div>
+  <section>
+    <h2>Pakete</h2>
+    <table>
+      <thead><tr><th scope="col">Paket</th><th scope="col">Installieren</th><th scope="col">Aktivieren</th><th scope="col">Reihenfolge</th></tr></thead>
+      <tbody>
+      {{range .Choices}}<tr><td>{{.Name}} <span class="mut">{{if eq .Kind "theme"}}Theme{{else}}Plugin{{end}}</span></td>
+        <td><input type="checkbox" name="package" value="{{.ID}}" aria-label="{{.Name}} installieren"{{if .Included}} checked{{end}}></td>
+        <td><input type="checkbox" name="activate{{.ID}}" value="1" aria-label="{{.Name}} aktivieren"{{if .Activate}} checked{{end}}></td>
+        <td><input class="small" type="number" name="position{{.ID}}" value="{{.Position}}" aria-label="Reihenfolge von {{.Name}}" min="0" max="999"></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    <p class="mut">Weitere Pakete zuerst in der <a href="/pakete">Paket-Bibliothek</a> eintragen.</p>
+  </section>
+  <div class="narrow">
+    <div class="f"><label for="commands">Zusätzliche WP-CLI-Befehle</label><textarea id="commands" name="commands" rows="4" spellcheck="false">{{.Template.Commands}}</textarea><div class="mut">Eine Zeile pro Befehl, ohne führendes „wp“. Keine Passwörter oder Schlüssel eintragen.</div></div>
+    <div class="f"><label for="code">Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn p" type="submit">Speichern</button>
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,8 @@
+{{define "content"}}
+<div class="actions"><h1>Vorlagen</h1><a class="btn p" href="/vorlagen/new">+ Neue Vorlage</a></div>
+<section><table>
+  <thead><tr><th scope="col">Name</th><th scope="col">Sprache</th><th scope="col">WooCommerce</th></tr></thead>
+  <tbody>{{range .Templates}}<tr><td><a href="/vorlagen/{{.ID}}">{{.Name}}</a></td><td>{{.Locale}}</td><td>{{if .WooCommerce}}ja{{else}}nein{{end}}</td></tr>{{end}}</tbody>
+</table></section>
+<p class="mut">Änderungen gelten nur für neue Sites.</p>
+{{end}}

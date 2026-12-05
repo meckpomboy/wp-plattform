@@ -17,6 +17,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
 	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/packages"
 	"github.com/meckpomboy/wp-plattform/internal/sites"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 	"github.com/pquerna/otp/totp"
@@ -58,7 +59,8 @@ func newEnv(t *testing.T) *env {
 	e.secret = key.Secret()
 	e.queue = jobs.New(st)
 	e.queue.Register(MaintenanceJob, "Panel-Wartung", func(context.Context, *jobs.Run) error { return nil })
-	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}})
+	library := &packages.Library{DB: st.DB, Dir: t.TempDir(), Exists: func(context.Context, string, string) (bool, error) { return true, nil }}
+	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}, Library: library})
 	app, err := New(config.Config{Origin: origin}, e.svc, e.queue, manager)
 	if err != nil {
 		t.Fatal(err)
@@ -275,4 +277,29 @@ func TestWordPressUserNeedsTOTP(t *testing.T) {
 	e.passwordStep()
 	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
 	e.expect(e.do("POST", "/sites/1/users", origin, nil), 403, "")
+}
+
+func TestLibraryAndTemplates(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("POST", "/pakete/upload", origin, nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/pakete/upload", origin, nil), 403, "")
+	token := e.csrf("/pakete")
+	e.expect(e.do("POST", "/pakete", origin, url.Values{"csrf": {token}, "kind": {"plugin"}, "slug": {"contact-form-7"}}), 303, "/pakete")
+	e.expect(e.do("GET", "/vorlagen", "", nil), 200, "")
+	e.expect(e.do("GET", "/vorlagen/1", "", nil), 200, "")
+	e.expect(e.do("GET", "/vorlagen/new", "", nil), 200, "")
+	e.expect(e.do("GET", "/vorlagen/99", "", nil), 404, "")
+
+	form := url.Values{"csrf": {token}, "name": {"Eigene"}, "locale": {"de_DE"}, "timezone": {"Europe/Berlin"},
+		"permalink": {"/%postname%/"}, "package": {"2"}, "position2": {"1"}, "commands": {"rewrite flush"}}
+	e.now = e.now.Add(time.Minute)
+	form.Set("code", e.code())
+	e.expect(e.do("POST", "/vorlagen/new", origin, form), 303, "/vorlagen")
+	e.now = e.now.Add(time.Minute)
+	form.Set("code", e.code())
+	form.Set("name", "Andere")
+	form.Set("commands", "eval 1 --require=/tmp/x.php")
+	e.expect(e.do("POST", "/vorlagen/new", origin, form), 422, "")
 }

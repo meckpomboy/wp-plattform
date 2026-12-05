@@ -15,12 +15,13 @@ Vorhanden:
 - Tägliche und manuelle Backups mit restic, Wiederherstellung per Klick
 - Plugins, Themes und Kern pro Site verwalten, mit Backup vor und Prüfung nach jedem Update
 - WordPress-Benutzer anlegen, ändern und löschen
+- Paket-Bibliothek (eigene ZIPs und wordpress.org) und Vorlagen für neue Sites
 
 In Arbeit:
 
 - Installationsskript `deploy/install.sh` für Ubuntu 24.04 (wird auf einem Test-VPS erprobt)
 
-Geplant: SSL-Verwaltung, Paket-Bibliothek und Vorlagen, Staging. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
+Geplant: SSL-Verwaltung, Seite „Updates“, Staging. Reihenfolge und Abnahmekriterien stehen in [PROJEKT.md](PROJEKT.md).
 
 ## Technik
 

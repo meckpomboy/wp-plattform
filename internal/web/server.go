@@ -12,11 +12,14 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/meckpomboy/wp-plattform/internal/auth"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/packages"
 	"github.com/meckpomboy/wp-plattform/internal/sites"
 )
 
@@ -26,7 +29,7 @@ var templateFS embed.FS
 //go:embed static
 var staticFS embed.FS
 
-const maxBody = 64 << 10 // upload routes will need their own, larger limit
+const maxBody = 64 << 10 // the upload route has its own limit
 
 // NavItem is one entry of the main navigation.
 type NavItem struct {
@@ -69,6 +72,12 @@ type page struct {
 	Software *sites.Software
 	Users    []sites.User
 	Roles    []sites.Role
+
+	Packages           []packages.Package
+	Templates          []sites.Template
+	Template           *sites.Template
+	Choices            []choice
+	Locales, Timezones []string
 }
 
 type ctxKey struct{}
@@ -85,7 +94,7 @@ type Server struct {
 // New parses the templates and returns the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users"} {
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template"} {
 		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -124,13 +133,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /sites/{id}/software", s.softwareAction)
 	mux.HandleFunc("GET /sites/{id}/users", s.users)
 	mux.HandleFunc("POST /sites/{id}/users", s.userAction)
+	mux.HandleFunc("GET /pakete", s.library)
+	mux.HandleFunc("POST /pakete", s.libraryAdd)
+	mux.HandleFunc("POST "+uploadPath, s.libraryUpload)
+	mux.HandleFunc("GET /vorlagen", s.templateList)
+	mux.HandleFunc("GET /vorlagen/{id}", s.templateForm)
+	mux.HandleFunc("POST /vorlagen/{id}", s.templateSave)
 	mux.HandleFunc("GET /backups", s.backupList)
 	mux.HandleFunc("POST /backups", s.backupAll)
 	mux.HandleFunc("POST /sites/{id}/backup", s.siteBackup)
 	mux.HandleFunc("GET /sites/{id}/restore/{backup}", s.restoreForm)
 	mux.HandleFunc("POST /sites/{id}/restore/{backup}", s.restore)
 	for _, item := range nav[1:] {
-		if item.Path == "/jobs" || item.Path == "/sites" || item.Path == "/backups" {
+		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen"}, item.Path) {
 			continue
 		}
 		mux.HandleFunc("GET "+item.Path, func(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +194,9 @@ func (s *Server) protect(next http.Handler) http.Handler {
 				http.Error(w, "Anfrage abgelehnt (Origin).", http.StatusForbidden)
 				return
 			}
-			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+			if r.URL.Path != uploadPath {
+				r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+			}
 		}
 		path := r.URL.Path
 		if path == "/login" || (safe && strings.HasPrefix(path, "/static/")) {
@@ -204,6 +221,13 @@ func (s *Server) protect(next http.Handler) http.Handler {
 		if sess.MFADone && otpStep {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
+		}
+		if !safe && path == uploadPath {
+			r.Body = http.MaxBytesReader(w, r.Body, packages.MaxUpload+maxBody)
+			deadline := time.Now().Add(15 * time.Minute)
+			rc := http.NewResponseController(w)
+			_ = rc.SetReadDeadline(deadline)
+			_ = rc.SetWriteDeadline(deadline)
 		}
 		if !safe && subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(sess.CSRF)) != 1 {
 			http.Error(w, "Anfrage abgelehnt (CSRF). Bitte die Seite neu laden.", http.StatusForbidden)
@@ -317,7 +341,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.CSRF = sess.CSRF
 		if sess.MFADone {
 			p.User, p.Nav, p.Path, p.Section = sess.Username, nav, r.URL.Path, r.URL.Path
-			for _, section := range []string{"/jobs", "/sites"} {
+			for _, section := range []string{"/jobs", "/sites", "/vorlagen", "/pakete"} {
 				if strings.HasPrefix(p.Path, section+"/") {
 					p.Section = section
 				}

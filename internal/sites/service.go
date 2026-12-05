@@ -16,6 +16,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
 	"github.com/meckpomboy/wp-plattform/internal/mariadb"
+	"github.com/meckpomboy/wp-plattform/internal/packages"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 )
 
@@ -40,6 +41,7 @@ type Options struct {
 	Restic       backup.Runner // nil without a backup target
 	DataDir      string        // dumps and temporary restores
 	EnvFile      string        // saved with the panel backup
+	Library      *packages.Library
 }
 
 // Service manages the sites.
@@ -104,6 +106,13 @@ func (s *Service) Get(ctx context.Context, id int64) (Site, error) {
 func (s *Service) Create(ctx context.Context, in Input) (int64, error) {
 	if err := in.validate(); err != nil {
 		return 0, err
+	}
+	if in.TemplateID != 0 {
+		if _, err := s.Template(ctx, in.TemplateID); errors.Is(err, ErrNotFound) {
+			return 0, InputError("Unbekannte Vorlage.")
+		} else if err != nil {
+			return 0, err
+		}
 	}
 	site, err := insert(ctx, s.db, s.Caddy.AdminDomain, in, time.Now())
 	if err != nil {

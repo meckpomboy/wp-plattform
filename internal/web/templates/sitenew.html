@@ -6,6 +6,7 @@
   <div class="f"><label for="domain">Domain (DNS muss bereits auf diesen Server zeigen)</label><input id="domain" name="domain" value="{{.Form.Domain}}" required spellcheck="false" autocapitalize="off"></div>
   <div class="f"><label class="check"><input type="checkbox" name="www" value="1"{{if .Form.WWW}} checked{{end}}> auch www.&lt;domain&gt; (Weiterleitung)</label></div>
   <div class="f"><label for="title">Titel der Website</label><input id="title" name="title" value="{{.Form.Title}}" required maxlength="100"></div>
+  <div class="f"><label for="template">Vorlage</label><select id="template" name="template"><option value="0">ohne Vorlage</option>{{range .Templates}}<option value="{{.ID}}"{{if eq .ID $.Form.TemplateID}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
   <div class="f"><label for="admin_user">WordPress-Admin-Benutzer</label><input id="admin_user" name="admin_user" value="{{.Form.AdminUser}}" required maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
   <div class="f"><label for="admin_email">Admin-E-Mail</label><input id="admin_email" type="email" name="admin_email" value="{{.Form.AdminEmail}}" required maxlength="100" autocomplete="off"></div>
   <div class="f"><label for="php">PHP-Version</label><select id="php" name="php">{{range .PHPVersions}}<option{{if eq . $.Form.PHPVersion}} selected{{end}}>{{.}}</option>{{end}}</select></div>

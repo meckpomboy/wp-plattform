@@ -77,7 +77,7 @@ restic ──► Storage Box (nachts, vor Updates, vor Live-Schalten)
 | restic-Passwort | `/etc/wpp/restic.pass` (0600) |
 | Panel-DB | `/var/lib/wpp/panel.db` |
 | Eigene Zertifikate | `/var/lib/wpp/certs/<domain>.{crt,key}` (Schlüssel 0600, read-only in Caddy eingebunden) |
-| Paket-Bibliothek | `/var/lib/wpp/packages/<slug>/<version>.zip` |
+| Paket-Bibliothek | `/var/lib/wpp/packages/<typ>-<slug>/<version>.zip` |
 | DB-Dumps für Backups | `/var/lib/wpp/dumps/` (0700, Dumps 0600, nach dem Backup gelöscht) |
 | Caddy-Admin-Socket | `/run/wpp/caddy/admin.sock` (Verzeichnis 0700) |
 | Caddy-Access-Log | `/var/log/wpp/caddy/` (mit Rotation) |
@@ -217,7 +217,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 ### 7.5 Paket-Bibliothek
 - Eigene Plugins und Themes als ZIP hochladen, mit Versionen. Version und Name werden aus dem Plugin-Header bzw. `style.css` gelesen.
 - wordpress.org-Pakete per Slug eintragen. Beim Speichern prüft das Panel per wordpress.org-API, ob es den Slug gibt.
-- Pakete auf bestehenden Sites installieren und aktualisieren: Die ZIP wird per `docker cp` nach `/tmp` im Container kopiert (für `www-data` lesbar), dann folgt `wp plugin install /tmp/x.zip --force [--activate]` als `www-data`.
+- Pakete auf bestehenden Sites installieren und aktualisieren: Die ZIP wird über stdin (`docker exec -i -u www-data … tee`) nach `/tmp` im Container geschrieben, damit sie auf dem Host nur für root lesbar bleibt; dann folgt `wp plugin install /tmp/x.zip --force [--activate]` als `www-data`.
 - Ansicht „Genutzt in“: Vorlagen und Sites.
 - Seite „Updates“: eine Zeile pro Paket über alle Sites, Auswahl, Bestätigung mit Versionen und Sites, dann ein Job je Site. Die Versionshistorie steht auf der Paketseite.
 - **Abnahme:** Eine hochgeladene ZIP lässt sich einer Vorlage zuordnen und landet beim Anlegen einer Site aktiviert dort. Eine neue Version lässt sich per Klick auf einer bestehenden Site einspielen.
@@ -227,6 +227,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Zusätzliche Befehle zerlegt das Panel selbst in Argumente (nur Anführungszeichen; keine Shell, Variablen, Pipes oder Umleitungen) und führt sie als `docker exec -u www-data wp-<slug> wp <args…>` mit 120 s Timeout aus. Abgelehnt werden `--allow-root`, `--ssh`, `--http`, `--path`, `--require`, `--exec`. Diese Sperrliste verhindert Fehlbedienung, ist aber keine Sicherheitsgrenze; die Grenze ist der Container. Die Befehle werden im Klartext gespeichert und dürfen keine Secrets enthalten.
 - Änderungen an einer Vorlage gelten nur für neue Sites.
 - Mitgelieferte Startvorlagen: Firmenseite, WooCommerce, Blog, Leer.
+- Härtungsoptionen der Vorlage: Datei-Editor sperren und System-Cron. PHP-Sperre in `uploads` und Sicherheits-Header gelten immer.
 
 ### 7.7 Plugins, Themes und Kern pro Site
 - Listen über `wp plugin list --format=json` bzw. `wp theme list --format=json` mit Version, verfügbarem Update und Status.

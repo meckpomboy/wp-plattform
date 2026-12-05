@@ -13,6 +13,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
 	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/packages"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 )
 
@@ -61,9 +62,10 @@ func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 		CheckSite: func(context.Context, string, int) error { return nil },
 		DataDir:   t.TempDir(),
 		Restic:    restic,
+		Library:   &packages.Library{DB: st.DB, Dir: t.TempDir()},
 	})
 	id, err := s.Create(context.Background(), Input{Domain: "shop.example.com", Title: "Shop", AdminUser: "chef",
-		AdminEmail: "chef@example.com", MemLimit: 512, PHPVersion: "8.4"})
+		AdminEmail: "chef@example.com", MemLimit: 512, PHPVersion: "8.4", TemplateID: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,6 +126,20 @@ func TestCreate(t *testing.T) {
 	}
 	if !json.Valid([]byte(last.Stdin)) || !strings.Contains(last.Stdin, "shop.example.com") {
 		t.Fatal("caddy configuration has no route for the site")
+	}
+}
+
+func TestTemplateIsApplied(t *testing.T) {
+	r := &recorder{}
+	_, job := runCreate(t, r)
+	for _, want := range []string{"wp language core install de_DE --activate", "wp plugin install wp-mail-smtp --force --activate",
+		"wp plugin install woocommerce --activate", "wp config set DISABLE_WP_CRON true --raw"} {
+		if !strings.Contains(r.args(), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if job.Status != jobs.Done {
+		t.Fatal(job.Log)
 	}
 }
 

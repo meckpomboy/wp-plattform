@@ -24,12 +24,20 @@ func (s *Server) siteForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderSiteForm(w http.ResponseWriter, r *http.Request, status int, in sites.Input, problem string) {
-	s.render(w, r, status, "sitenew", page{Title: "Neue Site", Form: in, Error: problem, PHPVersions: sites.PHPVersions})
+	templates, err := s.sites.Templates(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, status, "sitenew", page{Title: "Neue Site", Form: in, Error: problem, PHPVersions: sites.PHPVersions,
+		Templates: templates})
 }
 
 func (s *Server) siteCreate(w http.ResponseWriter, r *http.Request) {
 	mem, _ := strconv.Atoi(r.PostFormValue("mem"))
+	template, _ := strconv.ParseInt(r.PostFormValue("template"), 10, 64)
 	in := sites.Input{
+		TemplateID: template,
 		Domain:     r.PostFormValue("domain"),
 		WWW:        r.PostFormValue("www") != "",
 		Title:      r.PostFormValue("title"),

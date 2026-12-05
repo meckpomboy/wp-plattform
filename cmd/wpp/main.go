@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -24,6 +25,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
 	"github.com/meckpomboy/wp-plattform/internal/docker"
 	"github.com/meckpomboy/wp-plattform/internal/jobs"
+	"github.com/meckpomboy/wp-plattform/internal/packages"
 	"github.com/meckpomboy/wp-plattform/internal/sites"
 	"github.com/meckpomboy/wp-plattform/internal/store"
 	"github.com/meckpomboy/wp-plattform/internal/web"
@@ -155,7 +157,9 @@ func reconcile(ctx context.Context, s *sites.Service) {
 func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	a := auth.New(st, box)
 	queue, plan := newQueue(st, a)
-	manager := sites.New(st, box, queue, siteOptions(cfg))
+	options := siteOptions(cfg)
+	options.Library = &packages.Library{DB: st.DB, Dir: filepath.Join(cfg.DataDir, "packages"), Exists: packages.ExistsAtWPOrg}
+	manager := sites.New(st, box, queue, options)
 	if manager.BackupsEnabled() {
 		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, Hour: 3})
 	}
@@ -187,6 +191,7 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	wg.Go(func() { queue.Work(background) })
 	wg.Go(func() { queue.Schedule(background, plan) })
 	wg.Go(func() { reconcile(background, manager) })
+	wg.Go(func() { manager.RunCron(background) })
 	log.Printf("listening on http://%s (origin %s)", config.Listen, cfg.Origin)
 
 	select {

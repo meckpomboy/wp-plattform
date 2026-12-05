@@ -106,6 +106,7 @@ func (s *Service) create(ctx context.Context, r *jobs.Run, site Site, _ params) 
 		{"WordPress-Container starten", 3 * time.Minute, func(ctx context.Context) error { return s.startContainer(ctx, site) }},
 		{"Auf wp-config.php warten", 2 * time.Minute, func(ctx context.Context) error { return s.waitForConfig(ctx, site) }},
 		{"WordPress installieren", 2 * time.Minute, func(ctx context.Context) error { return s.installWordPress(ctx, site, password) }},
+		{"Vorlage anwenden", 10 * time.Minute, func(ctx context.Context) error { return s.applyTemplate(ctx, site) }},
 		{"Caddy neu laden", time.Minute, func(ctx context.Context) error {
 			if err := s.setStatus(ctx, site.ID, Active); err != nil {
 				return err

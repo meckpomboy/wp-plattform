@@ -1,0 +1,33 @@
+{{define "content"}}
+<h1>Paket-Bibliothek</h1>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<section>
+  <table>
+    <thead><tr><th scope="col">Paket</th><th scope="col">Typ</th><th scope="col">Quelle</th><th scope="col">Version</th></tr></thead>
+    <tbody>
+    {{range .Packages}}<tr><td><b>{{.Name}}</b> <span class="mut dom">{{.Slug}}</span></td><td>{{if eq .Kind "theme"}}Theme{{else}}Plugin{{end}}</td>
+      <td>{{if eq .Source "zip"}}eigenes ZIP{{else}}wordpress.org{{end}}</td><td>{{if .Version}}{{.Version}}{{else}}neueste{{end}}</td></tr>
+    {{else}}<tr><td colspan="4" class="mut">Noch keine Pakete.</td></tr>{{end}}
+    </tbody>
+  </table>
+</section>
+<section>
+  <h2>Eigenes ZIP hochladen</h2>
+  <form class="narrow" method="post" action="/pakete/upload" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="zip">Plugin oder Theme (.zip, höchstens 100 MB)</label><input id="zip" type="file" name="zip" accept=".zip" required></div>
+    <div class="f"><label for="code">Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn p" type="submit">Hochladen</button>
+    <p class="mut">Name und Version werden aus dem ZIP gelesen.</p>
+  </form>
+</section>
+<section>
+  <h2>Von wordpress.org eintragen</h2>
+  <form class="narrow" method="post" action="/pakete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="kind">Typ</label><select id="kind" name="kind"><option value="plugin">Plugin</option><option value="theme">Theme</option></select></div>
+    <div class="f"><label for="slug">Slug, z. B. contact-form-7</label><input id="slug" name="slug" required autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+    <button class="btn" type="submit">Hinzufügen</button>
+  </form>
+</section>
+{{end}}

@@ -53,6 +53,7 @@ type Input struct {
 	AdminEmail string
 	MemLimit   int
 	PHPVersion string
+	TemplateID int64 // 0: plain WordPress
 }
 
 // Site is one managed WordPress installation.
@@ -66,6 +67,7 @@ type Site struct {
 	BackupError  string
 	UpdateBackup int64 // offered after a failed check, 0 if none
 	JobID        int64
+	SystemCron   bool
 }
 
 // Names of the resources belonging to a site.
@@ -160,9 +162,9 @@ func insert(ctx context.Context, db *sql.DB, adminDomain string, in Input, now t
 		return Site{}, fmt.Errorf("no valid slug or free port for %q", in.Domain)
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO sites (slug, domain, www, title, port, status, admin_user, admin_email, db_pass_enc, mem_limit, php_version, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, x'', ?, ?, ?)`,
-		s.Slug, s.Domain, s.WWW, s.Title, s.Port, s.Status, s.AdminUser, s.AdminEmail, s.MemLimit, s.PHPVersion, now.Unix())
+		`INSERT INTO sites (slug, domain, www, title, port, status, admin_user, admin_email, db_pass_enc, mem_limit, php_version, created_at, template_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, x'', ?, ?, ?, ?)`,
+		s.Slug, s.Domain, s.WWW, s.Title, s.Port, s.Status, s.AdminUser, s.AdminEmail, s.MemLimit, s.PHPVersion, now.Unix(), s.TemplateID)
 	if err != nil {
 		return Site{}, err
 	}
@@ -179,7 +181,7 @@ type querier interface {
 // query selects sites; where is a constant SQL clause.
 func query(ctx context.Context, q querier, where string, args ...any) ([]Site, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, slug, domain, www, title, port, status, admin_user, admin_email, mem_limit, php_version, cert_error, job_id, backup_error, update_backup
+		`SELECT id, slug, domain, www, title, port, status, admin_user, admin_email, mem_limit, php_version, cert_error, job_id, backup_error, update_backup, template_id, system_cron
 		 FROM sites `+where+` ORDER BY domain`, args...)
 	if err != nil {
 		return nil, err
@@ -189,7 +191,7 @@ func query(ctx context.Context, q querier, where string, args ...any) ([]Site, e
 	for rows.Next() {
 		var s Site
 		if err := rows.Scan(&s.ID, &s.Slug, &s.Domain, &s.WWW, &s.Title, &s.Port, &s.Status, &s.AdminUser,
-			&s.AdminEmail, &s.MemLimit, &s.PHPVersion, &s.CertError, &s.JobID, &s.BackupError, &s.UpdateBackup); err != nil {
+			&s.AdminEmail, &s.MemLimit, &s.PHPVersion, &s.CertError, &s.JobID, &s.BackupError, &s.UpdateBackup, &s.TemplateID, &s.SystemCron); err != nil {
 			return nil, err
 		}
 		all = append(all, s)
