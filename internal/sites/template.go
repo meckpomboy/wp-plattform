@@ -327,7 +327,7 @@ func (s *Service) applyTemplate(ctx context.Context, r *jobs.Run, site Site) err
 // verifyPackage asks WordPress whether the package is there: "wp ... install
 // --activate" can report success although the activation failed.
 func (s *Service) verifyPackage(ctx context.Context, site Site, p TemplatePackage) error {
-	installed, err := s.extensions(ctx, site, p.Kind)
+	installed, err := s.extensions(ctx, site, p.Kind, "--skip-plugins", "--skip-themes")
 	if err != nil {
 		return err
 	}

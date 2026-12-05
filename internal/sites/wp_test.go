@@ -58,3 +58,20 @@ func TestUpdateNeedsBackupFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeList(t *testing.T) {
+	for _, out := range []string{
+		`[{"name":"a"}]`,
+		"Deprecated: x in /var/www [line 3]\n" + `[{"name":"a"}]`,
+		`<br />[05-Dec] notice [{"name":"a"}]` + "\nWarning: later",
+	} {
+		var list []Extension
+		if err := decodeList(out, &list); err != nil || len(list) != 1 || list[0].Name != "a" {
+			t.Errorf("%q: %v %v", out, list, err)
+		}
+	}
+	var list []Extension
+	if err := decodeList("Success: nothing", &list); err == nil {
+		t.Error("text accepted")
+	}
+}

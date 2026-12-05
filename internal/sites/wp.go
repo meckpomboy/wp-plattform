@@ -55,24 +55,33 @@ func (s *Service) wp(ctx context.Context, site Site, stdin string, args ...strin
 	})
 }
 
-// wpJSON decodes the last line that looks like a JSON list; PHP notices may precede it.
+// wpJSON decodes the JSON list of a WP-CLI command.
 func (s *Service) wpJSON(ctx context.Context, site Site, v any, args ...string) error {
 	out, err := s.wp(ctx, site, "", append(args, "--format=json")...)
 	if err != nil {
 		return err
 	}
-	lines := strings.Split(strings.TrimSpace(out), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		if line := strings.TrimSpace(lines[i]); strings.HasPrefix(line, "[") {
-			return json.Unmarshal([]byte(line), v)
-		}
-	}
-	return errors.New("WP-CLI lieferte keine lesbare Antwort")
+	return decodeList(out, v)
 }
 
-func (s *Service) extensions(ctx context.Context, site Site, kind string) ([]Extension, error) {
+// decodeList finds the first JSON list in the output. Plugins and PHP notices
+// may print text before or after it, even on the same line.
+func decodeList(out string, v any) error {
+	for i := 0; i < len(out); i++ {
+		if out[i] != '[' {
+			continue
+		}
+		var raw json.RawMessage
+		if json.NewDecoder(strings.NewReader(out[i:])).Decode(&raw) == nil && json.Unmarshal(raw, v) == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("WP-CLI lieferte keine lesbare Antwort: %q", tail(out))
+}
+
+func (s *Service) extensions(ctx context.Context, site Site, kind string, flags ...string) ([]Extension, error) {
 	var all []Extension
-	err := s.wpJSON(ctx, site, &all, kind, "list", "--fields=name,status,update,version,update_version")
+	err := s.wpJSON(ctx, site, &all, append([]string{kind, "list", "--fields=name,status,update,version,update_version"}, flags...)...)
 	// Drop-ins, must-use entries and odd names cannot be managed.
 	return slices.DeleteFunc(all, func(e Extension) bool {
 		return !extensionRe.MatchString(e.Name) || e.Status == "dropin" || e.Status == "must-use"
