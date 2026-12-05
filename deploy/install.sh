@@ -69,7 +69,8 @@ fi
 systemctl enable --now docker
 
 log "Firewall"
-ssh_port=$(sshd -T | awk '$1 == "port" { print $2; exit }')
+# awk must read all input: an early exit kills sshd with SIGPIPE and fails under pipefail.
+ssh_port=$(sshd -T | awk '$1 == "port" && !p { p = $2 } END { print p }')
 [[ -n $ssh_port ]] || die "cannot detect SSH port"
 ufw default deny incoming
 ufw default allow outgoing
