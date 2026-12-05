@@ -282,11 +282,11 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Adminer läuft als Container `wpp-adminer` und startet erst auf Klick. Er hängt im eigenen Netz `net-adminer`, in dem auch MariaDB ist, und veröffentlicht nur 127.0.0.1:8091.
 - Adminer läuft auf einem **eigenen Origin** `db.<admin-domain>`, nie unter dem Origin des Panels (Adminer zeigt Inhalte aus Site-Datenbanken an). Caddy leitet an den separaten Proxy-Listener des Panels (127.0.0.1:8092).
 - Zugang nur über ein einmaliges, 30 s gültiges Ticket aus der Panel-Session. Es wird gegen ein eigenes `__Host-`-Cookie getauscht, das an die Panel-Session und genau eine Site gebunden ist. Das Panel-Cookie erreicht Adminer nie. Auf diesem Origin gelten Origin-Prüfung und Adminers eigenes CSRF-Token; auf dem Origin des Panels gibt es keine Ausnahme von der CSRF-Regel.
-- **Auto-Login (umgesetzt):** Kein Plugin im Container. Der Proxy schickt nach dem Ticket selbst Adminers Login-Formular und reicht nur Adminers Cookies an den Browser; das DB-Passwort erreicht den Browser nie. Danach lässt er nur Server `mariadb` und den Benutzer der Site zu, sperrt andere Treiber und verwirft jedes POST mit `auth`-Feldern. Annahme: Adminer 5.5.1 meldet so an; auf dem Test-VPS zu bestätigen.
+- **Auto-Login (umgesetzt):** Kein Plugin im Container. Der Proxy schickt nach dem Ticket selbst Adminers Login-Formular und reicht nur Adminers Cookies an den Browser; das DB-Passwort erreicht den Browser nie. Danach lässt er nur Server `mariadb` und den Benutzer der Site zu, sperrt andere Treiber und verwirft jedes POST mit `auth`-Feldern. Auf dem Test-VPS mit Adminer 5.5.1 bestätigt.
 - Automatischer Stopp nach 30 Minuten ohne Anfragen.
 
 ### 7.12 Weitere Seiten
-- Login und 2FA, Einstellungen (ACME-Mail, ACME-CA, Backup-Zeit, Aufbewahrung, Backup-Ziel, Admin-Domain, Wordfence-API-Key), Job-Liste und Job-Detail, Bestätigungsseiten für Löschen, Restore und Live-Schalten, einmalige Passwortanzeige, 404/500.
+- Login und 2FA, Einstellungen (ACME-Mail, ACME-CA, Backup-Zeit, Aufbewahrung, Standard-Speicherlimit, Passwort und 2FA; Backup-Ziel und Admin-Domain nur als Anzeige, geändert in `wpp.env`, damit man sich nicht aussperrt; Wordfence-API-Key auf der Seite „Sicherheit“; keine IP-Allowlist), Job-Liste und Job-Detail, Bestätigungsseiten für Löschen, Restore und Live-Schalten, einmalige Passwortanzeige, 404/500.
 - Jede Liste hat einen Leer-, Fehler- und Ladezustand. Für diese Ansichten ist `docs/entwurf.html` nicht maßgeblich, wo es von dieser Spezifikation abweicht.
 
 ## 8. Phase 2 (später)

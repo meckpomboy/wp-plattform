@@ -20,7 +20,12 @@ func (s *Server) siteList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) siteForm(w http.ResponseWriter, r *http.Request) {
-	s.renderSiteForm(w, r, http.StatusOK, sites.Input{MemLimit: 512, PHPVersion: sites.PHPVersions[0], WWW: true}, "")
+	prefs, err := s.sites.Preferences(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.renderSiteForm(w, r, http.StatusOK, sites.Input{MemLimit: prefs.MemLimit, PHPVersion: sites.PHPVersions[0], WWW: true}, "")
 }
 
 func (s *Server) renderSiteForm(w http.ResponseWriter, r *http.Request, status int, in sites.Input, problem string) {

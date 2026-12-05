@@ -52,23 +52,20 @@ func join(ips []netip.Addr) string {
 	return strings.Join(s, ", ")
 }
 
-// CheckCert returns a check that waits until Caddy serves a certificate for the
-// domain. The chain of the ACME staging CA is not trusted, so with staging only
-// the name is verified.
-func CheckCert(staging bool) func(context.Context, string) error {
-	return func(ctx context.Context, domain string) error {
-		dialer := tls.Dialer{Config: &tls.Config{ServerName: domain, InsecureSkipVerify: staging}}
-		for {
-			conn, err := dialer.DialContext(ctx, "tcp", "127.0.0.1:443")
-			if err == nil {
-				defer conn.Close()
-				return conn.(*tls.Conn).ConnectionState().PeerCertificates[0].VerifyHostname(domain)
-			}
-			select {
-			case <-ctx.Done():
-				return fmt.Errorf("kein gültiges Zertifikat für %s: %v", domain, err)
-			case <-time.After(3 * time.Second):
-			}
+// CheckCert waits until Caddy serves a certificate for the domain. The chain of
+// the ACME staging CA is not trusted, so with staging only the name is verified.
+func CheckCert(ctx context.Context, domain string, staging bool) error {
+	dialer := tls.Dialer{Config: &tls.Config{ServerName: domain, InsecureSkipVerify: staging}}
+	for {
+		conn, err := dialer.DialContext(ctx, "tcp", "127.0.0.1:443")
+		if err == nil {
+			defer conn.Close()
+			return conn.(*tls.Conn).ConnectionState().PeerCertificates[0].VerifyHostname(domain)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("kein gültiges Zertifikat für %s: %v", domain, err)
+		case <-time.After(3 * time.Second):
 		}
 	}
 }

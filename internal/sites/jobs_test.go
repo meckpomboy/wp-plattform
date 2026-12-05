@@ -74,7 +74,7 @@ func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 		Docker:    r,
 		Caddy:     caddy.Settings{AdminDomain: "panel.example.com"},
 		CheckDNS:  func(context.Context, string, []string) error { return nil },
-		CheckCert: func(context.Context, string) error { return nil },
+		CheckCert: func(context.Context, string, bool) error { return nil },
 		CheckSite: func(context.Context, string, int) error { return nil },
 		DataDir:   t.TempDir(),
 		ReadCert: func(context.Context, string) (*x509.Certificate, error) {

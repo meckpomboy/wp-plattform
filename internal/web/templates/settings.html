@@ -1,0 +1,61 @@
+{{define "content"}}
+<h1>Einstellungen</h1>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if .Message}}<p class="alert ok" role="status">{{.Message}}</p>{{end}}
+
+{{if .TOTPSecret}}
+<section>
+  <h2>Neue 2FA bestätigen</h2>
+  <p>Trage diesen Schlüssel in der Authenticator-App ein. Er wird nur jetzt gebraucht. Bis zur Bestätigung gilt weiter der alte Eintrag.</p>
+  <p class="dom">{{.TOTPSecret}}</p>
+  <p class="mut dom">{{.TOTPURL}}</p>
+  <form class="narrow" method="post" action="/einstellungen/2fa/bestaetigen">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="newcode">Code aus dem neuen Eintrag</label><input id="newcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn p" type="submit">Neue 2FA aktivieren</button>
+  </form>
+</section>
+{{end}}
+
+<section>
+  <h2>Panel, Backups und Sites</h2>
+  <p>Admin-Domain <span class="dom">{{.AdminDomain}}</span> · Backup-Ziel {{if .BackupTarget}}<span class="dom">{{.BackupTarget}}</span>{{else}}<span class="mut">nicht eingerichtet</span>{{end}}</p>
+  <p class="mut">Beides wird auf dem Server in <span class="dom">wpp.env</span> geändert.</p>
+  <form class="narrow" method="post" action="/einstellungen">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="acme_email">E-Mail für Let's Encrypt</label><input id="acme_email" name="acme_email" type="email" value="{{.Preferences.ACMEEmail}}"></div>
+    <div class="f"><label for="acme_ca">Zertifikate von</label><select id="acme_ca" name="acme_ca">
+      <option value="production">Let's Encrypt</option>
+      <option value="staging"{{if .Preferences.ACMEStaging}} selected{{end}}>Let's Encrypt Staging (nur zum Testen)</option>
+    </select><div class="mut">Mit Staging zeigen Browser für alle Sites und das Panel eine Warnung.</div></div>
+    <div class="f"><label for="backup_time">Tägliches Backup um</label><input id="backup_time" name="backup_time" type="time" value="{{printf "%02d:%02d" .Preferences.BackupHour .Preferences.BackupMinute}}" required></div>
+    <div class="f"><label for="keep_daily">Aufbewahren: Tage</label><input id="keep_daily" name="keep_daily" type="number" min="1" max="365" value="{{.Preferences.KeepDaily}}" required></div>
+    <div class="f"><label for="keep_weekly">Wochen</label><input id="keep_weekly" name="keep_weekly" type="number" min="0" max="520" value="{{.Preferences.KeepWeekly}}" required></div>
+    <div class="f"><label for="keep_monthly">Monate</label><input id="keep_monthly" name="keep_monthly" type="number" min="0" max="120" value="{{.Preferences.KeepMonthly}}" required><div class="mut">Kleinere Werte löschen ältere Backups beim nächsten Lauf.</div></div>
+    <div class="f"><label for="mem">Speicherlimit für neue Sites (MB)</label><input id="mem" name="mem" type="number" min="128" max="4096" value="{{.Preferences.MemLimit}}" required></div>
+    <div class="f"><label for="code">Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn p" type="submit">Einstellungen speichern</button>
+  </form>
+</section>
+
+<section>
+  <h2>Passwort ändern</h2>
+  <form class="narrow" method="post" action="/einstellungen/passwort">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="current">Aktuelles Passwort</label><input id="current" name="current" type="password" autocomplete="current-password" required></div>
+    <div class="f"><label for="new">Neues Passwort</label><input id="new" name="new" type="password" autocomplete="new-password" required></div>
+    <div class="f"><label for="repeat">Neues Passwort wiederholen</label><input id="repeat" name="repeat" type="password" autocomplete="new-password" required></div>
+    <div class="f"><label for="pwcode">Code aus der Authenticator-App</label><input id="pwcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn" type="submit">Passwort ändern</button>
+  </form>
+</section>
+
+<section>
+  <h2>2FA neu einrichten</h2>
+  <form class="narrow" method="post" action="/einstellungen/2fa">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="oldcode">Code aus dem jetzigen Eintrag</label><input id="oldcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn" type="submit">Neuen Schlüssel anzeigen</button>
+  </form>
+</section>
+{{end}}

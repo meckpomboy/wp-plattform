@@ -95,6 +95,10 @@ type page struct {
 	Jails     []jail
 	HasAPIKey bool
 
+	Preferences sites.Preferences
+	AdminDomain, BackupTarget, Message,
+	TOTPSecret, TOTPURL string
+
 	Database       sites.Database
 	AdminerEnabled bool
 	Notices        []string
@@ -109,6 +113,7 @@ type ctxKey struct{}
 // Server holds the handlers.
 type Server struct {
 	adminer *adminer.Service // nil if not set up
+	setups  totpSetups
 	cfg     config.Config
 	auth    *auth.Service
 	jobs    *jobs.Queue
@@ -122,7 +127,7 @@ func (s *Server) UseAdminer(a *adminer.Service) { s.adminer = a }
 // New creates the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword", "security", "database"} {
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword", "security", "database", "settings"} {
 		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -182,6 +187,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}/database", s.database)
 	mux.HandleFunc("POST /sites/{id}/database/adminer", s.databaseAdminer)
 	mux.HandleFunc("POST /sites/{id}/database/dump", s.databaseDump)
+	mux.HandleFunc("GET /einstellungen", s.settings)
+	mux.HandleFunc("POST /einstellungen", s.settingsSave)
+	mux.HandleFunc("POST /einstellungen/passwort", s.settingsPassword)
+	mux.HandleFunc("POST /einstellungen/2fa", s.settingsTOTPStart)
+	mux.HandleFunc("POST /einstellungen/2fa/bestaetigen", s.settingsTOTPConfirm)
 	mux.HandleFunc("GET /ssl", s.ssl)
 	mux.HandleFunc("POST /ssl/check", s.sslCheck)
 	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)
@@ -196,7 +206,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}/restore/{backup}", s.restoreForm)
 	mux.HandleFunc("POST /sites/{id}/restore/{backup}", s.restore)
 	for _, item := range nav[1:] {
-		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen", "/updates", "/ssl", "/sicherheit"}, item.Path) {
+		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen", "/updates", "/ssl", "/sicherheit", "/einstellungen"}, item.Path) {
 			continue
 		}
 		mux.HandleFunc("GET "+item.Path, func(w http.ResponseWriter, r *http.Request) {

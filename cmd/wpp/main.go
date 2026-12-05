@@ -123,7 +123,7 @@ func siteOptions(cfg config.Config) sites.Options {
 		PasswordFile: cfg.DBPassFile,
 		Caddy:        caddy.Settings{AdminDomain: cfg.AdminDomain, ACMEEmail: cfg.ACMEEmail, ACMEStaging: cfg.ACMEStaging},
 		CheckDNS:     sites.CheckDNS,
-		CheckCert:    sites.CheckCert(cfg.ACMEStaging),
+		CheckCert:    sites.CheckCert,
 		CheckSite:    sites.CheckSite,
 		ReadCert:     sites.ReadCert,
 		Feed:         security.Download,
@@ -137,7 +137,7 @@ func siteOptions(cfg config.Config) sites.Options {
 	if cfg.Dev {
 		o.Docker = docker.Fake{}
 		o.CheckDNS = func(context.Context, string, []string) error { return nil }
-		o.CheckCert = func(context.Context, string) error { return nil }
+		o.CheckCert = func(context.Context, string, bool) error { return nil }
 		o.Banned = func(context.Context, string) ([]string, error) { return nil, nil }
 		o.Feed = func(context.Context, string, string) error { return errors.New("im Entwicklungsmodus kein Feed") }
 		o.ReadCert = func(context.Context, string) (*x509.Certificate, error) {
@@ -176,7 +176,10 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 		jobs.Daily{Kind: sites.SecurityJob, Hour: 5},
 		jobs.Daily{Kind: sites.CheckCertsJob, Hour: 6})
 	if manager.BackupsEnabled() {
-		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, Hour: 3})
+		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, At: func(ctx context.Context) (int, int, error) {
+			p, err := manager.Preferences(ctx)
+			return p.BackupHour, p.BackupMinute, err
+		}})
 	}
 	app, err := web.New(cfg, a, queue, manager)
 	if err != nil {

@@ -13,6 +13,8 @@ import (
 type Daily struct {
 	Kind         string
 	Hour, Minute int
+	// At, if set, replaces Hour and Minute with a time that can change.
+	At func(ctx context.Context) (hour, minute int, err error)
 }
 
 // Schedule checks the plan every minute until ctx is cancelled.
@@ -37,6 +39,12 @@ func (q *Queue) Schedule(ctx context.Context, plan []Daily) {
 // A run missed while the panel was down is caught up once.
 func (q *Queue) due(ctx context.Context, d Daily) error {
 	now := q.Now()
+	if d.At != nil {
+		var err error
+		if d.Hour, d.Minute, err = d.At(ctx); err != nil {
+			return err
+		}
+	}
 	slot := time.Date(now.Year(), now.Month(), now.Day(), d.Hour, d.Minute, 0, 0, now.Location())
 	if slot.After(now) {
 		slot = slot.AddDate(0, 0, -1)

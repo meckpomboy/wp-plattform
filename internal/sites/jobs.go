@@ -258,7 +258,11 @@ func (s *Service) Sync(ctx context.Context) error {
 				Custom: s.uses(site.Domain, site.Domain), CustomWWW: site.WWW && s.uses(site.Domain, "www."+site.Domain)})
 		}
 	}
-	config, err := caddy.Config(s.Caddy, routes)
+	settings, err := s.caddySettings(ctx)
+	if err != nil {
+		return err
+	}
+	config, err := caddy.Config(settings, routes)
 	if err != nil {
 		return err
 	}

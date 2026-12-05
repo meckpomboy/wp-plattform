@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -131,10 +132,10 @@ func Restore(ctx context.Context, r Runner, id, target string) error {
 }
 
 // Retain applies the retention rules and frees unused data: daily snapshots are
-// kept 7 days, 4 weeks and 6 months, all other kinds 30 days.
-func Retain(ctx context.Context, r Runner) error {
+// kept for the given days, weeks and months, all other kinds 30 days.
+func Retain(ctx context.Context, r Runner, days, weeks, months int) error {
 	for _, args := range [][]string{
-		{"forget", "--tag", "kind:daily", "--group-by", "host,tags", "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "6"},
+		{"forget", "--tag", "kind:daily", "--group-by", "host,tags", "--keep-daily", strconv.Itoa(days), "--keep-weekly", strconv.Itoa(weeks), "--keep-monthly", strconv.Itoa(months)},
 		{"forget", "--tag", "kind:manual", "--tag", "kind:pre-restore", "--tag", "kind:pre-update", "--tag", "kind:pre-push",
 			"--tag", "kind:final", "--group-by", "host,tags", "--keep-within", "30d"},
 		{"prune"},

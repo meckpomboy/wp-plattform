@@ -143,7 +143,11 @@ func (s *Service) certificate(ctx context.Context, r *jobs.Run, site Site) error
 			}
 			wait, cancel := context.WithTimeout(ctx, 80*time.Second)
 			defer cancel()
-			return s.CheckCert(wait, domain)
+			settings, err := s.caddySettings(ctx)
+			if err != nil {
+				return err
+			}
+			return s.CheckCert(wait, domain, settings.ACMEStaging)
 		})
 		if dbErr := s.record(context.WithoutCancel(ctx), site.Domain, domain, err); dbErr != nil {
 			return dbErr

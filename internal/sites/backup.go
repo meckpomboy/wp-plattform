@@ -300,7 +300,11 @@ func (s *Service) prune(ctx context.Context) error {
 			}
 		}
 	}
-	if err := backup.Retain(ctx, s.Restic); err != nil {
+	keep, err := s.Preferences(ctx)
+	if err != nil {
+		return err
+	}
+	if err := backup.Retain(ctx, s.Restic, keep.KeepDaily, keep.KeepWeekly, keep.KeepMonthly); err != nil {
 		return err
 	}
 	return s.forgetRows(ctx)

@@ -379,3 +379,19 @@ func TestDatabaseRoutes(t *testing.T) {
 	e.expect(e.do("POST", "/sites/1/database/dump", origin, nil), 403, "")
 	e.expect(e.do("GET", "/sites/99/database", "", nil), 404, "")
 }
+
+func TestSettings(t *testing.T) {
+	e := newEnv(t)
+	for _, path := range []string{"/einstellungen", "/einstellungen/passwort", "/einstellungen/2fa", "/einstellungen/2fa/bestaetigen"} {
+		e.expect(e.do("POST", path, origin, nil), 303, "/login")
+	}
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("GET", "/einstellungen", "", nil), 200, "")
+	for _, path := range []string{"/einstellungen", "/einstellungen/passwort", "/einstellungen/2fa", "/einstellungen/2fa/bestaetigen"} {
+		e.expect(e.do("POST", path, origin, nil), 403, "")
+	}
+	csrf := e.csrf("/einstellungen")
+	e.expect(e.do("POST", "/einstellungen", origin, url.Values{"csrf": {csrf}, "code": {"000000"}}), 401, "")
+	e.expect(e.do("POST", "/einstellungen/2fa/bestaetigen", origin, url.Values{"csrf": {csrf}, "code": {"000000"}}), 409, "")
+}

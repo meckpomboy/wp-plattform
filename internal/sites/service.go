@@ -37,7 +37,7 @@ type Options struct {
 	PasswordFile string // MariaDB root password
 	Caddy        caddy.Settings
 	CheckDNS     func(ctx context.Context, adminDomain string, domains []string) error
-	CheckCert    func(ctx context.Context, domain string) error
+	CheckCert    func(ctx context.Context, domain string, staging bool) error
 	CheckSite    func(ctx context.Context, domain string, port int) error
 	ReadCert     func(ctx context.Context, domain string) (*x509.Certificate, error)
 	Restic       backup.Runner // nil without a backup target
