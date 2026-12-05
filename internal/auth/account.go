@@ -13,6 +13,13 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
 )
 
+var (
+	// ErrUsernameRule is returned for a name with other characters or too long.
+	ErrUsernameRule = errors.New("username: 1-32 characters a-z, 0-9, '.', '_' or '-'")
+	// ErrNameTaken is returned if the user cannot be stored, normally a duplicate name.
+	ErrNameTaken = errors.New("create user (does the name already exist?)")
+)
+
 // ErrPasswordRule is returned for a new password of the wrong length.
 var ErrPasswordRule = fmt.Errorf("password must have %d to %d bytes", MinPasswordLen, maxPasswordLen)
 

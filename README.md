@@ -20,7 +20,7 @@ Vorhanden:
 - Geschützte Testkopie auf beliebiger Domain
 - Lücken-Prüfung (Wordfence Intelligence), Härtungsstatus und gesperrte Adressen
 - Datenbank je Site: SQL-Dump und Adminer unter eigener Adresse
-- Einstellungen: Zertifikats-Mail, Backup-Zeit und Aufbewahrung, Passwort und 2FA
+- Einstellungen: Zertifikats-Mail, Backup-Zeit und Aufbewahrung, Passwort und 2FA, Panel-Benutzer
 - SSL-Übersicht mit Ablaufwarnung, erneutem Anfordern und eigenen Zertifikaten
 - Seite „Updates“ über alle Sites, Sperre gegen Passwort-Raten an `wp-login.php` (fail2ban)
 

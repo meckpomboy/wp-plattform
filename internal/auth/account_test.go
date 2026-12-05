@@ -76,4 +76,29 @@ func TestAccountChanges(t *testing.T) {
 	if err := s.VerifyTOTP(ctx, 1, code(old.Secret())); !errors.Is(err, ErrInvalid) {
 		t.Fatal("old secret still works:", err)
 	}
+
+	// user management
+	admin := code
+	mine := next.Secret()
+	if _, err := s.AddUser(ctx, "ip", sess, "000000", "second", "second password 1234"); !errors.Is(err, ErrInvalid) {
+		t.Fatal("created without code:", err)
+	}
+	if _, err := s.AddUser(ctx, "ip", sess, admin(mine), "second", "second password 1234"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteUser(ctx, "ip", sess, admin(mine), 1); !errors.Is(err, ErrOwnAccount) {
+		t.Fatal("own account deleted:", err)
+	}
+	if err := s.ResetPassword(ctx, "ip", sess, admin(mine), 2, "another password 123"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResetTOTP(ctx, "ip", sess, admin(mine), 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteUser(ctx, "ip", sess, admin(mine), 2); err != nil {
+		t.Fatal(err)
+	}
+	if users, err := s.Users(ctx); err != nil || len(users) != 1 {
+		t.Fatal(users, err)
+	}
 }

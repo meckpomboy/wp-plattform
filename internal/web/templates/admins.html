@@ -1,0 +1,29 @@
+{{define "content"}}
+<h1>Panel-Benutzer</h1>
+<p><a href="/einstellungen">Zurück zu den Einstellungen</a></p>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+{{if .Message}}<p class="alert ok" role="status">{{.Message}}</p>{{end}}
+{{if .TOTPSecret}}<section>
+  <p class="dom">{{.TOTPSecret}}</p>
+  <p class="mut dom">{{.TOTPURL}}</p>
+</section>{{end}}
+<table>
+  <thead><tr><th scope="col">Benutzer</th><th scope="col">Angelegt</th><th scope="col">Letzte Anmeldung</th></tr></thead>
+  <tbody>{{range .Admins}}<tr>
+    <td><a class="dom" href="/einstellungen/benutzer/{{.ID}}">{{.Username}}</a></td>
+    <td class="mut">{{.Created.Format "02.01.2006"}}</td>
+    <td class="mut">{{if .LastLogin.IsZero}}noch nie{{else}}{{.LastLogin.Format "02.01.2006 15:04"}}{{end}}</td>
+  </tr>{{end}}</tbody>
+</table>
+<section>
+  <h2>Neuer Benutzer</h2>
+  <p class="alert bad">Jeder Benutzer ist Administrator: Er kann alle Sites löschen, Datenbanken herunterladen und andere Benutzer entfernen.</p>
+  <form class="narrow" method="post" action="/einstellungen/benutzer">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="username">Benutzername</label><input id="username" name="username" autocomplete="off" maxlength="32" required></div>
+    <div class="f"><label for="password">Startpasswort</label><input id="password" name="password" type="password" autocomplete="new-password" required></div>
+    <div class="f"><label for="code">Dein Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn p" type="submit">Benutzer anlegen</button>
+  </form>
+</section>
+{{end}}

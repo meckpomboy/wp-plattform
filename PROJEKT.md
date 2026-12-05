@@ -286,7 +286,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Automatischer Stopp nach 30 Minuten ohne Anfragen.
 
 ### 7.12 Weitere Seiten
-- Login und 2FA, Einstellungen (ACME-Mail, ACME-CA, Backup-Zeit, Aufbewahrung, Standard-Speicherlimit, Passwort und 2FA; Backup-Ziel und Admin-Domain nur als Anzeige, geändert in `wpp.env`, damit man sich nicht aussperrt; Wordfence-API-Key auf der Seite „Sicherheit“; keine IP-Allowlist), Job-Liste und Job-Detail, Bestätigungsseiten für Löschen, Restore und Live-Schalten, einmalige Passwortanzeige, 404/500.
+- Login und 2FA, Einstellungen (ACME-Mail, ACME-CA, Backup-Zeit, Aufbewahrung, Standard-Speicherlimit, Passwort und 2FA; Backup-Ziel und Admin-Domain nur als Anzeige, geändert in `wpp.env`, damit man sich nicht aussperrt; Wordfence-API-Key auf der Seite „Sicherheit“; keine IP-Allowlist), Panel-Benutzer (Liste, anlegen, Passwort oder 2FA zurücksetzen, löschen; alle sind Administratoren, jede Aktion mit TOTP-Code im `audit_log`; das eigene Konto nur in den Einstellungen), Job-Liste und Job-Detail, Bestätigungsseiten für Löschen, Restore und Live-Schalten, einmalige Passwortanzeige, 404/500.
 - Jede Liste hat einen Leer-, Fehler- und Ladezustand. Für diese Ansichten ist `docs/entwurf.html` nicht maßgeblich, wo es von dieser Spezifikation abweicht.
 
 ## 8. Phase 2 (später)

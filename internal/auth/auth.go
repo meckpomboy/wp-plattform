@@ -88,10 +88,10 @@ func New(s *store.Store, box *crypto.Box) *Service {
 // CreateUser stores a new admin and returns the TOTP key to show once.
 func (s *Service) CreateUser(ctx context.Context, username, password string) (*otp.Key, error) {
 	if !usernameRe.MatchString(username) {
-		return nil, errors.New("username: 1-32 characters a-z, 0-9, '.', '_' or '-'")
+		return nil, ErrUsernameRule
 	}
 	if len(password) < MinPasswordLen || len(password) > maxPasswordLen {
-		return nil, fmt.Errorf("password must have %d to %d bytes", MinPasswordLen, maxPasswordLen)
+		return nil, ErrPasswordRule
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	if err != nil {
@@ -111,7 +111,7 @@ func (s *Service) CreateUser(ctx context.Context, username, password string) (*o
 		"INSERT INTO users (username, pw_hash, totp_secret_enc, created_at) VALUES (?, ?, x'', ?)",
 		username, hash, s.Now().Unix())
 	if err != nil {
-		return nil, fmt.Errorf("create user (does the name already exist?): %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrNameTaken, err)
 	}
 	id, err := res.LastInsertId()
 	if err != nil {

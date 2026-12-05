@@ -395,3 +395,19 @@ func TestSettings(t *testing.T) {
 	e.expect(e.do("POST", "/einstellungen", origin, url.Values{"csrf": {csrf}, "code": {"000000"}}), 401, "")
 	e.expect(e.do("POST", "/einstellungen/2fa/bestaetigen", origin, url.Values{"csrf": {csrf}, "code": {"000000"}}), 409, "")
 }
+
+func TestAdminRoutes(t *testing.T) {
+	e := newEnv(t)
+	posts := []string{"/einstellungen/benutzer", "/einstellungen/benutzer/1/passwort", "/einstellungen/benutzer/1/2fa", "/einstellungen/benutzer/1/loeschen"}
+	for _, path := range posts {
+		e.expect(e.do("POST", path, origin, nil), 303, "/login")
+	}
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("GET", "/einstellungen/benutzer", "", nil), 200, "")
+	e.expect(e.do("GET", "/einstellungen/benutzer/1", "", nil), 303, "/einstellungen")
+	e.expect(e.do("GET", "/einstellungen/benutzer/99", "", nil), 404, "")
+	for _, path := range posts {
+		e.expect(e.do("POST", path, origin, nil), 403, "")
+	}
+}

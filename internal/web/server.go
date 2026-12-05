@@ -96,6 +96,8 @@ type page struct {
 	HasAPIKey bool
 
 	Preferences sites.Preferences
+	Admins      []auth.User
+	Admin       *auth.User
 	AdminDomain, BackupTarget, Message,
 	TOTPSecret, TOTPURL string
 
@@ -127,7 +129,7 @@ func (s *Server) UseAdminer(a *adminer.Service) { s.adminer = a }
 // New creates the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword", "security", "database", "settings"} {
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore", "software", "users", "library", "templates", "template", "updates", "updateconfirm", "package", "ssl", "stagingpassword", "security", "database", "settings", "admins", "admin"} {
 		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/sitetabs.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -192,6 +194,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /einstellungen/passwort", s.settingsPassword)
 	mux.HandleFunc("POST /einstellungen/2fa", s.settingsTOTPStart)
 	mux.HandleFunc("POST /einstellungen/2fa/bestaetigen", s.settingsTOTPConfirm)
+	mux.HandleFunc("GET /einstellungen/benutzer", s.admins)
+	mux.HandleFunc("POST /einstellungen/benutzer", s.adminCreate)
+	mux.HandleFunc("GET /einstellungen/benutzer/{id}", s.admin)
+	mux.HandleFunc("POST /einstellungen/benutzer/{id}/passwort", s.adminPassword)
+	mux.HandleFunc("POST /einstellungen/benutzer/{id}/2fa", s.adminTOTP)
+	mux.HandleFunc("POST /einstellungen/benutzer/{id}/loeschen", s.adminDelete)
 	mux.HandleFunc("GET /ssl", s.ssl)
 	mux.HandleFunc("POST /ssl/check", s.sslCheck)
 	mux.HandleFunc("POST /ssl/{id}/request", s.sslRequest)
@@ -407,7 +415,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.CSRF = sess.CSRF
 		if sess.MFADone {
 			p.User, p.Nav, p.Path, p.Section = sess.Username, nav, r.URL.Path, r.URL.Path
-			for _, section := range []string{"/jobs", "/sites", "/vorlagen", "/pakete", "/updates", "/ssl", "/sicherheit"} {
+			for _, section := range []string{"/jobs", "/sites", "/vorlagen", "/pakete", "/updates", "/ssl", "/sicherheit", "/einstellungen"} {
 				if strings.HasPrefix(p.Path, section+"/") {
 					p.Section = section
 				}

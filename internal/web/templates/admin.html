@@ -1,0 +1,31 @@
+{{define "content"}}
+<h1 class="dom">{{.Admin.Username}}</h1>
+<p><a href="/einstellungen/benutzer">Zurück zur Liste</a></p>
+{{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
+<section>
+  <h2>Neues Passwort setzen</h2>
+  <form class="narrow" method="post" action="/einstellungen/benutzer/{{.Admin.ID}}/passwort">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="password">Neues Passwort</label><input id="password" name="password" type="password" autocomplete="new-password" required></div>
+    <div class="f"><label for="code">Dein Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn" type="submit">Passwort setzen</button>
+  </form>
+</section>
+<section>
+  <h2>2FA zurücksetzen</h2>
+  <p>Der alte Eintrag in der App wird sofort ungültig.</p>
+  <form class="narrow" method="post" action="/einstellungen/benutzer/{{.Admin.ID}}/2fa">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="totpcode">Dein Code aus der Authenticator-App</label><input id="totpcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn" type="submit">Neuen Schlüssel erzeugen</button>
+  </form>
+</section>
+<section>
+  <h2>Benutzer löschen</h2>
+  <form class="narrow" method="post" action="/einstellungen/benutzer/{{.Admin.ID}}/loeschen">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="delcode">Dein Code aus der Authenticator-App</label><input id="delcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn" type="submit">{{.Admin.Username}} endgültig löschen</button>
+  </form>
+</section>
+{{end}}
