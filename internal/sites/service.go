@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/meckpomboy/wp-plattform/internal/backup"
 	"github.com/meckpomboy/wp-plattform/internal/caddy"
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
 	"github.com/meckpomboy/wp-plattform/internal/docker"
@@ -35,6 +36,10 @@ type Options struct {
 	Caddy        caddy.Settings
 	CheckDNS     func(ctx context.Context, adminDomain string, domains []string) error
 	CheckCert    func(ctx context.Context, domain string) error
+	CheckSite    func(ctx context.Context, domain string, port int) error
+	Restic       backup.Runner // nil without a backup target
+	DataDir      string        // dumps and temporary restores
+	EnvFile      string        // saved with the panel backup
 }
 
 // Service manages the sites.
@@ -60,13 +65,20 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	}
 	q.Register(CreateJob, "Site anlegen", svc.forSite(svc.create))
 	q.Register(DeleteJob, "Site löschen", svc.forSite(svc.remove))
-	q.Register(CertJob, "Zertifikat prüfen", svc.forSite(svc.certificate))
+	q.Register(CertJob, "Zertifikat prüfen", svc.forSite(func(ctx context.Context, r *jobs.Run, site Site, _ params) error {
+		return svc.certificate(ctx, r, site)
+	}))
+	q.Register(BackupJob, "Backup", svc.forSite(svc.backupSite))
+	q.Register(RestoreJob, "Wiederherstellen", svc.forSite(svc.restore))
+	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
 	return svc
 }
 
 type params struct {
 	Site   int64  `json:"site"`
 	Domain string `json:"domain"`
+	Backup int64  `json:"backup,omitempty"`
+	Final  bool   `json:"final,omitempty"` // back up before deleting
 }
 
 // List returns all sites ordered by domain.
@@ -101,17 +113,20 @@ func (s *Service) Create(ctx context.Context, in Input) (int64, error) {
 	s.mu.Lock()
 	s.pending[site.ID] = rand.Text()
 	s.mu.Unlock()
-	return s.enqueue(ctx, CreateJob, site)
+	return s.enqueue(ctx, CreateJob, site, params{})
 }
 
-// Delete queues the removal of a site.
-func (s *Service) Delete(ctx context.Context, id int64) (int64, error) {
-	return s.queueFor(ctx, id, DeleteJob)
+// Delete queues the removal of a site, optionally after a last backup.
+func (s *Service) Delete(ctx context.Context, id int64, finalBackup bool) (int64, error) {
+	if finalBackup && !s.BackupsEnabled() {
+		return 0, ErrNoBackups
+	}
+	return s.queueFor(ctx, DeleteJob, params{Site: id, Final: finalBackup})
 }
 
 // RetryCert queues another certificate check.
 func (s *Service) RetryCert(ctx context.Context, id int64) (int64, error) {
-	return s.queueFor(ctx, id, CertJob)
+	return s.queueFor(ctx, CertJob, params{Site: id})
 }
 
 // Busy reports whether a job for the site is waiting or running.
@@ -123,8 +138,8 @@ func (s *Service) Busy(ctx context.Context, site Site) (bool, error) {
 	return job.Status == jobs.Queued || job.Status == jobs.Running, err
 }
 
-func (s *Service) queueFor(ctx context.Context, id int64, kind string) (int64, error) {
-	site, err := s.Get(ctx, id)
+func (s *Service) queueFor(ctx context.Context, kind string, p params) (int64, error) {
+	site, err := s.Get(ctx, p.Site)
 	if err != nil {
 		return 0, err
 	}
@@ -135,11 +150,12 @@ func (s *Service) queueFor(ctx context.Context, id int64, kind string) (int64, e
 	if busy {
 		return 0, ErrBusy
 	}
-	return s.enqueue(ctx, kind, site)
+	return s.enqueue(ctx, kind, site, p)
 }
 
-func (s *Service) enqueue(ctx context.Context, kind string, site Site) (int64, error) {
-	job, err := s.queue.Enqueue(ctx, kind, params{Site: site.ID, Domain: site.Domain})
+func (s *Service) enqueue(ctx context.Context, kind string, site Site, p params) (int64, error) {
+	p.Site, p.Domain = site.ID, site.Domain
+	job, err := s.queue.Enqueue(ctx, kind, p)
 	if err != nil {
 		return 0, err
 	}

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -21,6 +22,10 @@ type Cmd struct {
 	Args  []string
 	Env   []string // added to the environment of the docker CLI
 	Stdin string
+
+	Input   io.Reader     // replaces Stdin for large data
+	Output  io.Writer     // receives standard output without the size limit
+	Timeout time.Duration // default 2 minutes
 }
 
 // Runner executes docker commands. Tests and development mode use a fake.
@@ -33,14 +38,24 @@ type CLI struct{}
 
 // Run returns standard output. The error carries a shortened standard error.
 func (CLI) Run(ctx context.Context, c Cmd) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	timeout := c.Timeout
+	if timeout == 0 {
+		timeout = defaultTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "docker", c.Args...)
 	cmd.Env = append(os.Environ(), c.Env...)
 	cmd.Stdin = strings.NewReader(c.Stdin)
+	if c.Input != nil {
+		cmd.Stdin = c.Input
+	}
 	cmd.WaitDelay = 5 * time.Second
 	var stdout, stderr limited
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if c.Output != nil {
+		cmd.Stdout = c.Output
+	}
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.buf.String())
 		if len(msg) > 500 {
@@ -68,6 +83,9 @@ type Fake struct{}
 
 // Run answers like a server on which nothing exists yet.
 func (Fake) Run(_ context.Context, c Cmd) (string, error) {
+	if len(c.Args) > 1 && c.Args[0] == "volume" && c.Args[1] == "inspect" {
+		return "/var/lib/docker/volumes/" + c.Args[len(c.Args)-1] + "/_data\n", nil
+	}
 	if strings.HasPrefix(c.Stdin, "SELECT") {
 		return "0\n", nil
 	}

@@ -4,6 +4,7 @@
 # Usage: sudo ./install.sh [--harden-ssh] [--acme-staging]
 # The admin domain and ACME mail are asked once, or taken from
 # WPP_ADMIN_DOMAIN and WPP_ACME_EMAIL.
+# The Storage Box for backups is asked once; leave it empty to skip.
 set -Eeuo pipefail
 
 readonly SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,6 +43,18 @@ domain_re='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$
 mail_re='^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
 [[ ${#admin_domain} -le 253 && $admin_domain =~ $domain_re ]] || die "invalid admin domain"
 [[ $acme_email =~ $mail_re ]] || die "invalid e-mail address"
+
+backup_repo=$(env_value RESTIC_REPOSITORY)
+box_user="" box_host=""
+if [[ -z $backup_repo ]]; then
+  read -rp "Storage Box sub-account user for backups (empty = skip): " box_user
+  if [[ -n $box_user ]]; then
+    read -rp "Storage Box host name: " box_host
+    # Both values end up in the SSH configuration.
+    [[ $box_user =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid Storage Box user"
+    [[ $box_host =~ $domain_re ]] || die "invalid Storage Box host"
+  fi
+fi
 
 log "Base packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -144,6 +157,37 @@ new_secret /etc/wpp/secret.key openssl rand 32
 new_secret /etc/wpp/restic.pass openssl rand -base64 32
 new_secret /etc/wpp/mariadb_root.pass openssl rand -hex 32
 
+if [[ -n $box_user ]]; then
+  log "Backup target"
+  [[ -f /etc/wpp/backup_ed25519 ]] || ssh-keygen -q -t ed25519 -N "" -C wpp-backup -f /etc/wpp/backup_ed25519
+  ssh-keyscan -p 23 -t ed25519 "$box_host" > /etc/wpp/known_hosts
+  [[ -s /etc/wpp/known_hosts ]] || die "cannot read the host key of $box_host"
+  echo "Host key fingerprint (compare it with the one in the Hetzner documentation):"
+  ssh-keygen -lf /etc/wpp/known_hosts
+  read -rp "Does it match? [y/N] " answer
+  [[ $answer == [yY] ]] || die "host key not confirmed"
+  cat > /etc/ssh/ssh_config.d/wpp-backup.conf <<SSHCONF
+Host wpp-backup
+  HostName $box_host
+  User $box_user
+  Port 23
+  IdentityFile /etc/wpp/backup_ed25519
+  IdentitiesOnly yes
+  UserKnownHostsFile /etc/wpp/known_hosts
+  StrictHostKeyChecking yes
+  ServerAliveInterval 60
+SSHCONF
+  if ! echo pwd | sftp -q -o BatchMode=yes -b - wpp-backup >/dev/null 2>&1; then
+    echo "Install the backup key; enter the password of the sub-account once."
+    ssh-copy-id -s -p 23 -i /etc/wpp/backup_ed25519.pub -o UserKnownHostsFile=/etc/wpp/known_hosts "$box_user@$box_host"
+  fi
+  backup_repo=sftp:wpp-backup:wpp-repo
+fi
+if [[ -n $backup_repo ]]; then
+  export RESTIC_REPOSITORY=$backup_repo RESTIC_PASSWORD_FILE=/etc/wpp/restic.pass
+  restic cat config >/dev/null 2>&1 || restic init
+fi
+
 log "wpp-wordpress images"
 for v in "${PHP_VERSIONS[@]}"; do
   docker build --pull --build-arg "PHP_VERSION=$v" -t "wpp-wordpress:php$v" "$SRC_DIR/wordpress"
@@ -169,6 +213,9 @@ getent ahosts "$admin_domain" >/dev/null || printf 'WARNING: %s does not resolve
   printf 'WPP_ADMIN_DOMAIN=%s\nWPP_ACME_EMAIL=%s\nWPP_ACME_STAGING=%s\n' "$admin_domain" "$acme_email" "$ACME_STAGING" > "$ENV_FILE.new"
   # Keep any other settings that were added by hand.
   [[ ! -f $ENV_FILE ]] || grep -vE '^WPP_(ADMIN_DOMAIN|ACME_EMAIL|ACME_STAGING)=' "$ENV_FILE" >> "$ENV_FILE.new" || true
+  if [[ -n $backup_repo ]] && ! grep -q '^RESTIC_REPOSITORY=' "$ENV_FILE.new"; then
+    printf 'RESTIC_REPOSITORY=%s\n' "$backup_repo" >> "$ENV_FILE.new"
+  fi
   mv "$ENV_FILE.new" "$ENV_FILE"
 )
 install -m 0644 "$SRC_DIR/wpp.service" /etc/systemd/system/wpp.service
@@ -212,4 +259,6 @@ then open https://localhost:9443 (self-signed certificate).
 Setup token: docker logs portainer
 
 Store /etc/wpp/secret.key and /etc/wpp/restic.pass somewhere outside this server.
+Without them a backup cannot be restored. Turn on automatic Storage Box snapshots:
+they protect the backups if this server is compromised.
 MSG

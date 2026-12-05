@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/meckpomboy/wp-plattform/internal/auth"
+	"github.com/meckpomboy/wp-plattform/internal/backup"
 	"github.com/meckpomboy/wp-plattform/internal/caddy"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
@@ -118,11 +119,19 @@ func siteOptions(cfg config.Config) sites.Options {
 		Caddy:        caddy.Settings{AdminDomain: cfg.AdminDomain, ACMEEmail: cfg.ACMEEmail, ACMEStaging: cfg.ACMEStaging},
 		CheckDNS:     sites.CheckDNS,
 		CheckCert:    sites.CheckCert(cfg.ACMEStaging),
+		CheckSite:    sites.CheckSite,
+		DataDir:      cfg.DataDir,
+		EnvFile:      cfg.EnvFile,
+	}
+	if cfg.ResticRepo != "" {
+		o.Restic = backup.CLI{Repository: cfg.ResticRepo, PasswordFile: cfg.ResticPassFile, CacheDir: "/var/cache/wpp-restic"}
 	}
 	if cfg.Dev {
 		o.Docker = docker.Fake{}
 		o.CheckDNS = func(context.Context, string, []string) error { return nil }
 		o.CheckCert = func(context.Context, string) error { return nil }
+		o.CheckSite = func(context.Context, string, int) error { return nil }
+		o.Restic = backup.Fake{}
 	}
 	return o
 }
@@ -147,6 +156,9 @@ func serve(cfg config.Config, st *store.Store, box *crypto.Box) error {
 	a := auth.New(st, box)
 	queue, plan := newQueue(st, a)
 	manager := sites.New(st, box, queue, siteOptions(cfg))
+	if manager.BackupsEnabled() {
+		plan = append(plan, jobs.Daily{Kind: sites.BackupAllJob, Hour: 3})
+	}
 	app, err := web.New(cfg, a, queue, manager)
 	if err != nil {
 		return err

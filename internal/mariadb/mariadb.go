@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/meckpomboy/wp-plattform/internal/docker"
 )
@@ -29,18 +31,27 @@ type Client struct {
 
 // query sends SQL over stdin, so neither passwords nor statements appear in process arguments.
 func (c Client) query(ctx context.Context, sql string) (string, error) {
+	env, err := c.rootEnv()
+	if err != nil {
+		return "", err
+	}
+	return c.Docker.Run(ctx, docker.Cmd{
+		Args:  []string{"exec", "-i", "-e", "MYSQL_PWD", Container, "mariadb", "--batch", "--skip-column-names", "-uroot"},
+		Env:   env,
+		Stdin: sql,
+	})
+}
+
+// rootEnv hands the root password to "docker exec -e MYSQL_PWD" through the environment.
+func (c Client) rootEnv() ([]string, error) {
 	var root []byte
 	if c.PasswordFile != "" {
 		var err error
 		if root, err = os.ReadFile(c.PasswordFile); err != nil {
-			return "", fmt.Errorf("read MariaDB root password: %w", err)
+			return nil, fmt.Errorf("read MariaDB root password: %w", err)
 		}
 	}
-	return c.Docker.Run(ctx, docker.Cmd{
-		Args:  []string{"exec", "-i", "-e", "MYSQL_PWD", Container, "mariadb", "--batch", "--skip-column-names", "-uroot"},
-		Env:   []string{"MYSQL_PWD=" + strings.TrimRight(string(root), "\r\n")},
-		Stdin: sql,
-	})
+	return []string{"MYSQL_PWD=" + strings.TrimRight(string(root), "\r\n")}, nil
 }
 
 func check(names ...string) error {
@@ -95,5 +106,44 @@ func (c Client) Drop(ctx context.Context, db, user string) error {
 		return err
 	}
 	_, err := c.query(ctx, fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;\nDROP USER IF EXISTS '%s'@'%%';\n", db, user))
+	return err
+}
+
+// Dump writes a consistent SQL dump of the database.
+func (c Client) Dump(ctx context.Context, db string, w io.Writer) error {
+	if err := check(db); err != nil {
+		return err
+	}
+	env, err := c.rootEnv()
+	if err != nil {
+		return err
+	}
+	_, err = c.Docker.Run(ctx, docker.Cmd{
+		Args:   []string{"exec", "-e", "MYSQL_PWD", Container, "mariadb-dump", "--single-transaction", "--routines", "--triggers", "-uroot", db},
+		Env:    env,
+		Output: w, Timeout: 30 * time.Minute,
+	})
+	return err
+}
+
+// Empty recreates the database. The grants of the site user stay.
+func (c Client) Empty(ctx context.Context, db string) error {
+	if err := check(db); err != nil {
+		return err
+	}
+	_, err := c.query(ctx, fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;\nCREATE DATABASE `%s` CHARACTER SET utf8mb4;\n", db, db))
+	return err
+}
+
+// Import loads a dump as the site user. --sandbox disables client commands in the dump.
+func (c Client) Import(ctx context.Context, db, user, password string, dump io.Reader) error {
+	if err := check(db, user); err != nil {
+		return err
+	}
+	_, err := c.Docker.Run(ctx, docker.Cmd{
+		Args:  []string{"exec", "-i", "-e", "MYSQL_PWD", Container, "mariadb", "--sandbox", "-u" + user, db},
+		Env:   []string{"MYSQL_PWD=" + password},
+		Input: dump, Timeout: time.Hour,
+	})
 	return err
 }

@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="actions"><h1>Backups</h1>
+  {{if .BackupsEnabled}}<form method="post" action="/backups"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn p" type="submit">Alle jetzt sichern</button></form>{{end}}
+</div>
+{{if not .BackupsEnabled}}<p class="alert bad">Kein Backup-Ziel eingerichtet. Auf dem Server <code>install.sh</code> erneut ausführen und die Storage Box angeben.</p>
+{{else}}<p class="mut">Täglich um 03:00. Aufbewahrt werden 7 Tage, 4 Wochen und 6 Monate.</p>{{end}}
+{{range .Sites}}{{if .BackupError}}<p class="alert bad"><a class="dom" href="/sites/{{.ID}}">{{.Domain}}</a>: letztes Backup fehlgeschlagen. {{.BackupError}}</p>{{end}}{{end}}
+<section>{{template "backuptable" .Backups}}</section>
+{{end}}

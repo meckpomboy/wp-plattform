@@ -80,7 +80,13 @@ func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, 
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, status, "site", page{Title: site.Domain, Site: &site, Busy: busy, Error: problem})
+	backups, err := s.sites.Backups(r.Context(), site.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, status, "site", page{Title: site.Domain, Site: &site, Busy: busy, Error: problem,
+		Backups: backups, BackupsEnabled: s.sites.BackupsEnabled()})
 }
 
 func (s *Server) siteDetail(w http.ResponseWriter, r *http.Request) {
@@ -99,20 +105,26 @@ func (s *Server) siteDelete(w http.ResponseWriter, r *http.Request) {
 		s.renderSite(w, r, http.StatusUnprocessableEntity, site, "Die eingetippte Domain stimmt nicht.")
 		return
 	}
+	if s.confirmed(w, r, site, "site.delete") {
+		s.queued(w, r, site)(s.sites.Delete(r.Context(), site.ID, r.PostFormValue("backup") != ""))
+	}
+}
+
+// confirmed checks the TOTP code of a sensitive action and answers if it is wrong.
+func (s *Server) confirmed(w http.ResponseWriter, r *http.Request, site sites.Site, action string) bool {
 	sess, _ := r.Context().Value(ctxKey{}).(auth.Session)
-	err := s.auth.Confirm(r.Context(), clientIP(r), sess, strings.TrimSpace(r.PostFormValue("code")), "site.delete", site.Domain)
+	err := s.auth.Confirm(r.Context(), clientIP(r), sess, strings.TrimSpace(r.PostFormValue("code")), action, site.Domain)
 	switch {
 	case errors.Is(err, auth.ErrBlocked):
 		s.renderSite(w, r, http.StatusTooManyRequests, site, "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
-		return
 	case errors.Is(err, auth.ErrInvalid):
 		s.renderSite(w, r, http.StatusUnauthorized, site, "Der Bestätigungscode ist falsch oder wurde schon benutzt.")
-		return
 	case err != nil:
 		s.fail(w, r, err)
-		return
+	default:
+		return true
 	}
-	s.queued(w, r, site)(s.sites.Delete(r.Context(), site.ID))
+	return false
 }
 
 func (s *Server) siteCert(w http.ResponseWriter, r *http.Request) {

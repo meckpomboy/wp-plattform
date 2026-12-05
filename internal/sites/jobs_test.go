@@ -39,6 +39,8 @@ func (r *recorder) args() string {
 	return b.String()
 }
 
+var restic *fakeRestic
+
 func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "panel.db"))
@@ -50,11 +52,15 @@ func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 		t.Fatal(err)
 	}
 	q := jobs.New(st)
+	restic = &fakeRestic{}
 	s := New(st, box, q, Options{
 		Docker:    r,
 		Caddy:     caddy.Settings{AdminDomain: "panel.example.com"},
 		CheckDNS:  func(context.Context, string, []string) error { return nil },
 		CheckCert: func(context.Context, string) error { return nil },
+		CheckSite: func(context.Context, string, int) error { return nil },
+		DataDir:   t.TempDir(),
+		Restic:    restic,
 	})
 	id, err := s.Create(context.Background(), Input{Domain: "shop.example.com", Title: "Shop", AdminUser: "chef",
 		AdminEmail: "chef@example.com", MemLimit: 512, PHPVersion: "8.4"})
@@ -66,6 +72,11 @@ func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 	done := make(chan struct{})
 	go func() { q.Work(ctx); close(done) }()
 	t.Cleanup(func() { cancel(); <-done; st.Close() })
+	return s, wait(t, q, id)
+}
+
+func wait(t *testing.T, q *jobs.Queue, id int64) jobs.Job {
+	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		job, err := q.Get(context.Background(), id)
@@ -73,7 +84,7 @@ func runCreate(t *testing.T, r *recorder) (*Service, jobs.Job) {
 			t.Fatal(err)
 		}
 		if job.Status == jobs.Done || job.Status == jobs.Failed {
-			return s, job
+			return job
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("job did not finish")
@@ -105,7 +116,12 @@ func TestCreate(t *testing.T) {
 			t.Fatal("secret in arguments, job log or parameters")
 		}
 	}
-	last := r.calls[len(r.calls)-1]
+	var last docker.Cmd
+	for _, c := range r.calls {
+		if len(c.Args) > 3 && c.Args[2] == "caddy" {
+			last = c
+		}
+	}
 	if !json.Valid([]byte(last.Stdin)) || !strings.Contains(last.Stdin, "shop.example.com") {
 		t.Fatal("caddy configuration has no route for the site")
 	}

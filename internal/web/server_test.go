@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/meckpomboy/wp-plattform/internal/auth"
+	"github.com/meckpomboy/wp-plattform/internal/backup"
 	"github.com/meckpomboy/wp-plattform/internal/config"
 	"github.com/meckpomboy/wp-plattform/internal/crypto"
 	"github.com/meckpomboy/wp-plattform/internal/docker"
@@ -57,7 +58,7 @@ func newEnv(t *testing.T) *env {
 	e.secret = key.Secret()
 	e.queue = jobs.New(st)
 	e.queue.Register(MaintenanceJob, "Panel-Wartung", func(context.Context, *jobs.Run) error { return nil })
-	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}})
+	manager := sites.New(st, box, e.queue, sites.Options{Docker: docker.Fake{}, Restic: backup.Fake{}})
 	app, err := New(config.Config{Origin: origin}, e.svc, e.queue, manager)
 	if err != nil {
 		t.Fatal(err)
@@ -255,4 +256,14 @@ func TestSiteCreateAndDeleteNeedConfirmation(t *testing.T) {
 	e.now = e.now.Add(time.Minute) // the login used the current TOTP step
 	del.Set("code", e.code())
 	e.expect(e.do("POST", "/sites/1/delete", origin, del), 409, "") // creation is still queued
+}
+
+func TestBackupPages(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("POST", "/backups", origin, nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/backups", origin, nil), 403, "")
+	e.expect(e.do("POST", "/backups", origin, url.Values{"csrf": {e.csrf("/backups")}}), 303, "/jobs/1")
+	e.expect(e.do("GET", "/sites/1/restore/1", "", nil), 404, "")
 }

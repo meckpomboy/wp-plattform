@@ -60,6 +60,10 @@ type page struct {
 	Busy        bool
 	HasPassword bool
 	Password    string
+
+	Backups        []sites.Backup
+	Backup         *sites.Backup
+	BackupsEnabled bool
 }
 
 type ctxKey struct{}
@@ -76,8 +80,8 @@ type Server struct {
 // New parses the templates and returns the server.
 func New(cfg config.Config, a *auth.Service, q *jobs.Queue, st *sites.Service) (*Server, error) {
 	s := &Server{cfg: cfg, auth: a, jobs: q, sites: st, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password"} {
-		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/"+name+".html")
+	for _, name := range []string{"login", "otp", "dashboard", "placeholder", "error", "jobs", "job", "sites", "sitenew", "site", "password", "backups", "restore"} {
+		t, err := template.ParseFS(templateFS, "templates/layout.html", "templates/jobtable.html", "templates/sitetable.html", "templates/backuptable.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -111,8 +115,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}", s.siteDetail)
 	mux.HandleFunc("POST /sites/{id}/delete", s.siteDelete)
 	mux.HandleFunc("POST /sites/{id}/cert", s.siteCert)
+	mux.HandleFunc("GET /backups", s.backupList)
+	mux.HandleFunc("POST /backups", s.backupAll)
+	mux.HandleFunc("POST /sites/{id}/backup", s.siteBackup)
+	mux.HandleFunc("GET /sites/{id}/restore/{backup}", s.restoreForm)
+	mux.HandleFunc("POST /sites/{id}/restore/{backup}", s.restore)
 	for _, item := range nav[1:] {
-		if item.Path == "/jobs" || item.Path == "/sites" {
+		if item.Path == "/jobs" || item.Path == "/sites" || item.Path == "/backups" {
 			continue
 		}
 		mux.HandleFunc("GET "+item.Path, func(w http.ResponseWriter, r *http.Request) {

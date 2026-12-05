@@ -32,6 +32,10 @@ type Config struct {
 	ACMEEmail   string
 	ACMEStaging bool
 	DBPassFile  string // MariaDB root password, empty in development
+
+	EnvFile        string
+	ResticRepo     string // empty: no backup target
+	ResticPassFile string
 }
 
 // DBPath returns the location of the panel database.
@@ -82,6 +86,10 @@ func Load() (Config, error) {
 		ACMEEmail:   email,
 		ACMEStaging: get("WPP_ACME_STAGING", "") == "1",
 		DBPassFile:  get("WPP_MARIADB_PASS_FILE", "/etc/wpp/mariadb_root.pass"),
+
+		EnvFile:        path,
+		ResticRepo:     get("RESTIC_REPOSITORY", ""),
+		ResticPassFile: get("RESTIC_PASSWORD_FILE", "/etc/wpp/restic.pass"),
 	}, nil
 }
 

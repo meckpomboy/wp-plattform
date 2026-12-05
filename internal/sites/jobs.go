@@ -17,7 +17,7 @@ import (
 	"github.com/meckpomboy/wp-plattform/internal/mariadb"
 )
 
-func (s *Service) forSite(fn func(context.Context, *jobs.Run, Site) error) jobs.Func {
+func (s *Service) forSite(fn func(context.Context, *jobs.Run, Site, params) error) jobs.Func {
 	return func(ctx context.Context, r *jobs.Run) error {
 		var p params
 		if err := json.Unmarshal(r.Job.Params, &p); err != nil {
@@ -27,7 +27,7 @@ func (s *Service) forSite(fn func(context.Context, *jobs.Run, Site) error) jobs.
 		if err != nil {
 			return err
 		}
-		return fn(ctx, r, site)
+		return fn(ctx, r, site, p)
 	}
 }
 
@@ -41,7 +41,7 @@ func (s *Service) setStatus(ctx context.Context, id int64, status string) error 
 	return err
 }
 
-func (s *Service) create(ctx context.Context, r *jobs.Run, site Site) (err error) {
+func (s *Service) create(ctx context.Context, r *jobs.Run, site Site, _ params) (err error) {
 	s.mu.Lock()
 	password := s.pending[site.ID]
 	delete(s.pending, site.ID)
@@ -125,6 +125,11 @@ func (s *Service) create(ctx context.Context, r *jobs.Run, site Site) (err error
 	// From here on the site stays: a certificate problem is only a warning.
 	if err := s.certificate(ctx, r, site); err != nil {
 		r.Note("Warnung: " + err.Error() + ". Die Site bleibt bestehen, die Prüfung lässt sich wiederholen.")
+	}
+	if s.BackupsEnabled() {
+		if _, err := s.backupStep(ctx, r, site, Daily); err != nil {
+			r.Note("Warnung: " + err.Error() + ". Das Backup lässt sich auf der Seite der Site wiederholen.")
+		}
 	}
 	return nil
 }
@@ -318,10 +323,23 @@ func (s *Service) teardown(ctx context.Context, site Site) error {
 	return s.maria.Drop(ctx, site.database(), site.dbUser())
 }
 
-func (s *Service) remove(ctx context.Context, r *jobs.Run, site Site) error {
+func (s *Service) remove(ctx context.Context, r *jobs.Run, site Site, p params) error {
+	if p.Final {
+		// A failed backup stops the deletion.
+		if _, err := s.backupStep(ctx, r, site, Final); err != nil {
+			return err
+		}
+	}
 	err := r.Step(ctx, "Route, Container, Volume, Netz und Datenbank von "+site.Domain+" entfernen", 5*time.Minute,
 		func(ctx context.Context) error {
 			if err := s.teardown(ctx, site); err != nil {
+				return err
+			}
+			if _, err := s.db.ExecContext(ctx, "INSERT INTO deleted_sites (slug, deleted_at) VALUES (?, ?)",
+				site.Slug, time.Now().Unix()); err != nil {
+				return err
+			}
+			if _, err := s.db.ExecContext(ctx, "DELETE FROM backups WHERE site_id = ?", site.ID); err != nil {
 				return err
 			}
 			_, err := s.db.ExecContext(ctx, "DELETE FROM sites WHERE id = ?", site.ID)
