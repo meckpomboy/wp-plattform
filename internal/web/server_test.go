@@ -404,7 +404,11 @@ func TestAdminRoutes(t *testing.T) {
 	}
 	e.passwordStep()
 	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
-	e.expect(e.do("GET", "/einstellungen/benutzer", "", nil), 200, "")
+	w := e.do("GET", "/einstellungen/benutzer", "", nil)
+	e.expect(w, 200, "")
+	if !strings.Contains(w.Body.String(), `href="/einstellungen/benutzer" title="Benutzer" aria-current="page"`) {
+		t.Fatal("navigation entry not marked as current")
+	}
 	e.expect(e.do("GET", "/einstellungen/benutzer/1", "", nil), 303, "/einstellungen")
 	e.expect(e.do("GET", "/einstellungen/benutzer/99", "", nil), 404, "")
 	for _, path := range posts {

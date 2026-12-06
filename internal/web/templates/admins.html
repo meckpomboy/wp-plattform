@@ -1,6 +1,5 @@
 {{define "content"}}
 <h1>Panel-Benutzer</h1>
-<p><a href="/einstellungen">Zurück zu den Einstellungen</a></p>
 {{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
 {{if .Message}}<p class="alert ok" role="status">{{.Message}}</p>{{end}}
 {{if .TOTPSecret}}<section>

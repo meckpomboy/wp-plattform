@@ -73,7 +73,7 @@ main:focus{outline:none}
 .btn.railbtn{display:none}
 @media(min-width:861px){
  .js .btn.railbtn{display:inline-flex;min-height:32px;width:32px;padding:0;flex:none}
- htmlhtml.rail .app{grid-template-columns:68px minmax(0,1fr)}
+ html.rail .app{grid-template-columns:68px minmax(0,1fr)}
  html.rail .side{padding-left:10px;padding-right:10px}
  html.rail .brandrow{flex-direction:column;padding-bottom:var(--s3)}
  html.rail .brand{padding:0 0 var(--s1)}

@@ -50,6 +50,7 @@ var nav = []NavItem{
 	{Path: "/ssl", Title: "SSL-Zertifikate", Icon: "lock"},
 	{Path: "/backups", Title: "Backups", Icon: "backup"},
 	{Path: "/sicherheit", Title: "Sicherheit", Icon: "shield", Tab: true},
+	{Path: "/einstellungen/benutzer", Title: "Benutzer", Icon: "users"},
 	{Path: "/einstellungen", Title: "Einstellungen", Icon: "gear"},
 }
 
@@ -221,7 +222,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}/restore/{backup}", s.restoreForm)
 	mux.HandleFunc("POST /sites/{id}/restore/{backup}", s.restore)
 	for _, item := range nav[1:] {
-		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen", "/updates", "/ssl", "/sicherheit", "/einstellungen"}, item.Path) {
+		if slices.Contains([]string{"/jobs", "/sites", "/backups", "/pakete", "/vorlagen", "/updates", "/ssl", "/sicherheit", "/einstellungen", "/einstellungen/benutzer"}, item.Path) {
 			continue
 		}
 		mux.HandleFunc("GET "+item.Path, func(w http.ResponseWriter, r *http.Request) {
@@ -427,6 +428,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 				if strings.HasPrefix(p.Path, section+"/") {
 					p.Section = section
 				}
+			}
+			if p.Path == "/einstellungen/benutzer" || strings.HasPrefix(p.Path, "/einstellungen/benutzer/") {
+				p.Section = "/einstellungen/benutzer"
 			}
 		}
 	}
