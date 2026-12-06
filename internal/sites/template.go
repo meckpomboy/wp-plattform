@@ -99,6 +99,27 @@ func (s *Service) Template(ctx context.Context, id int64) (Template, error) {
 	return t, rows.Err()
 }
 
+// DeleteTemplate removes a template. Sites made from it keep working: the
+// template only matters while a site is being created.
+func (s *Service) DeleteTemplate(ctx context.Context, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM template_packages WHERE template_id = ?", id); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, "DELETE FROM templates WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	return tx.Commit()
+}
+
 // SaveTemplate validates and stores a template; id 0 creates a new one.
 func (s *Service) SaveTemplate(ctx context.Context, t Template) (int64, error) {
 	t.Name = strings.TrimSpace(t.Name)

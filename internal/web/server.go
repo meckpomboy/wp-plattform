@@ -217,6 +217,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /vorlagen", s.templateList)
 	mux.HandleFunc("GET /vorlagen/{id}", s.templateForm)
 	mux.HandleFunc("POST /vorlagen/{id}", s.templateSave)
+	mux.HandleFunc("POST /vorlagen/{id}/delete", s.templateDelete)
 	mux.HandleFunc("GET /backups", s.backupList)
 	mux.HandleFunc("POST /backups", s.backupAll)
 	mux.HandleFunc("POST /sites/{id}/backup", s.siteBackup)

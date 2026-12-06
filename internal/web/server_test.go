@@ -306,6 +306,16 @@ func TestLibraryAndTemplates(t *testing.T) {
 	form.Set("name", "Andere")
 	form.Set("commands", "eval 1 --require=/tmp/x.php")
 	e.expect(e.do("POST", "/vorlagen/new", origin, form), 422, "")
+
+	e.now = e.now.Add(time.Minute)
+	e.expect(e.do("POST", "/vorlagen/1/delete", origin, url.Values{"csrf": {token}, "code": {"000000"}}), 401, "")
+	e.expect(e.do("GET", "/vorlagen/4", "", nil), 200, "")
+	e.now = e.now.Add(time.Minute)
+	e.expect(e.do("POST", "/vorlagen/new/delete", origin, url.Values{"csrf": {token}, "code": {e.code()}}), 404, "")
+	e.now = e.now.Add(time.Minute)
+	e.expect(e.do("POST", "/vorlagen/4/delete", origin, url.Values{"csrf": {token}, "code": {e.code()}}), 303, "/vorlagen")
+	e.expect(e.do("GET", "/vorlagen/4", "", nil), 404, "")
+	e.expect(e.do("POST", "/vorlagen/4/delete", origin, url.Values{"csrf": {token}}), 404, "")
 }
 
 func TestLibraryDelete(t *testing.T) {

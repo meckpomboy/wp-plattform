@@ -33,4 +33,17 @@
     <button class="btn p" type="submit">Speichern</button>
   </div>
 </form>
+{{if .Template.ID}}
+<section class="zone">
+  <h2>Gefahrenbereich</h2>
+  <details><summary>Vorlage löschen</summary>
+  <p>Die Vorlage verschwindet aus der Liste und aus der Auswahl für neue Sites. Bestehende Sites und die Pakete in der Bibliothek bleiben unverändert.</p>
+  <form class="narrow" method="post" action="/vorlagen/{{.Template.ID}}/delete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="delcode">Code aus der Authenticator-App</label><input id="delcode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn danger" type="submit">Endgültig löschen</button>
+  </form>
+  </details>
+</section>
+{{end}}
 {{end}}

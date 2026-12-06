@@ -168,6 +168,32 @@ func (s *Server) templateForm(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// templateDelete needs a fresh TOTP code like every change of a template.
+func (s *Server) templateDelete(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.template(w, r)
+	if !ok {
+		return
+	}
+	if t.ID == 0 { // "new" is no template
+		s.render(w, r, http.StatusNotFound, "error", page{Title: "Seite nicht gefunden"})
+		return
+	}
+	problem, status, err := s.totp(r, "template.delete", t.Name)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if problem != "" {
+		s.renderTemplate(w, r, status, t, problem)
+		return
+	}
+	if err := s.sites.DeleteTemplate(r.Context(), t.ID); err != nil && !errors.Is(err, sites.ErrNotFound) {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/vorlagen", http.StatusSeeOther)
+}
+
 // templateSave needs a fresh TOTP code: templates may contain WP-CLI commands.
 func (s *Server) templateSave(w http.ResponseWriter, r *http.Request) {
 	old, ok := s.template(w, r)

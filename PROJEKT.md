@@ -229,6 +229,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - **Abnahme:** Eine hochgeladene ZIP lässt sich einer Vorlage zuordnen und landet beim Anlegen einer Site aktiviert dort. Eine neue Version lässt sich per Klick auf einer bestehenden Site einspielen.
 
 ### 7.6 Vorlagen
+- Löschen mit TOTP und Eintrag in `audit_log`. Bestehende Sites bleiben unberührt, die Pakete in der Bibliothek ebenfalls.
 - Felder: Name, Pakete (Reihenfolge, aktivieren ja/nein, höchstens ein Theme aktiv; ohne Angabe bleibt das WordPress-Standardtheme), Sprache, Zeitzone, Permalinks, Beispielinhalte entfernen, WooCommerce ja/nein, Härtungsoptionen sowie zusätzliche WP-CLI-Befehle (eine Zeile pro Befehl, ohne führendes `wp`).
 - Zusätzliche Befehle zerlegt das Panel selbst in Argumente (nur Anführungszeichen; keine Shell, Variablen, Pipes oder Umleitungen) und führt sie als `docker exec -u www-data wp-<slug> wp <args…>` mit 120 s Timeout aus. Abgelehnt werden `--allow-root`, `--ssh`, `--http`, `--path`, `--require`, `--exec`. Diese Sperrliste verhindert Fehlbedienung, ist aber keine Sicherheitsgrenze; die Grenze ist der Container. Die Befehle werden im Klartext gespeichert und dürfen keine Secrets enthalten.
 - Änderungen an einer Vorlage gelten nur für neue Sites.
