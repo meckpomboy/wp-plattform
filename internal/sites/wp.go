@@ -95,9 +95,11 @@ func decodeList(out string, v any) error {
 	return fmt.Errorf("WP-CLI lieferte keine lesbare Antwort: %q", tail(out))
 }
 
-func (s *Service) extensions(ctx context.Context, site Site, kind string, flags ...string) ([]Extension, error) {
+// extensions lists plugins or themes without loading them: a plugin that breaks
+// WP-CLI must not hide the list that is needed to deal with it.
+func (s *Service) extensions(ctx context.Context, site Site, kind string) ([]Extension, error) {
 	var all []Extension
-	err := s.wpJSON(ctx, site, &all, append([]string{kind, "list", "--fields=name,status,update,version,update_version"}, flags...)...)
+	err := s.wpJSON(ctx, site, &all, kind, "list", "--fields=name,status,update,version,update_version", "--skip-plugins", "--skip-themes")
 	// Drop-ins, must-use entries and odd names cannot be managed.
 	return slices.DeleteFunc(all, func(e Extension) bool {
 		return !extensionRe.MatchString(e.Name) || e.Status == "dropin" || e.Status == "must-use"
@@ -118,7 +120,7 @@ func (s *Service) Software(ctx context.Context, site Site) (Software, error) {
 		Version string `json:"version"`
 	}
 	// Without an update WP-CLI prints a success message instead of a list.
-	if err := s.wpJSON(ctx, site, &core, "core", "check-update"); err == nil && len(core) > 0 {
+	if err := s.wpJSON(ctx, site, &core, "core", "check-update", "--skip-plugins", "--skip-themes"); err == nil && len(core) > 0 {
 		sw.CoreUpdate = core[0].Version
 	}
 	if sw.Plugins, err = s.extensions(ctx, site, "plugin"); err != nil {
