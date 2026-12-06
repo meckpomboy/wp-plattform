@@ -225,6 +225,8 @@ docker compose -f "$APP_DIR/compose.yml" up -d --wait caddy mariadb portainer
 # Only observes, so a problem here must not stop the installation.
 docker compose -f "$APP_DIR/compose.yml" up -d crowdsec || printf 'WARNING: CrowdSec did not start; see: docker logs crowdsec
 '
+docker compose -f "$APP_DIR/compose.yml" up -d mailpit || printf 'WARNING: Mailpit did not start; see: docker logs mailpit
+'
 # Adminer starts only on demand; fetching it now keeps the first click fast.
 docker pull -q adminer:5.5.1
 # Object cache of the sites; containers start with --pull never.

@@ -351,6 +351,11 @@ func (s *Service) rebuildSite(ctx context.Context, r *jobs.Run, site Site, snaps
 		if err := s.waitForConfig(ctx, site); err != nil {
 			return err
 		}
+		if site.Mailpit {
+			if err := s.connectMailpit(ctx, site); err != nil {
+				r.Note("Warnung: " + err.Error())
+			}
+		}
 		if site.Redis {
 			return s.startRedis(ctx, site)
 		}

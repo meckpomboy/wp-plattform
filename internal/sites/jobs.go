@@ -320,6 +320,7 @@ func (s *Service) teardown(ctx context.Context, site Site) error {
 	for _, args := range [][]string{
 		{"rm", "-f", site.container()},
 		{"rm", "-f", site.redisContainer()},
+		{"network", "disconnect", "-f", site.network(), mailpitContainer},
 		{"volume", "rm", site.volume()},
 		{"network", "disconnect", "-f", site.network(), mariadb.Container},
 		{"network", "rm", site.network()},

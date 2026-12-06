@@ -94,6 +94,19 @@
   {{end}}
 </section>
 {{end}}
+{{if eq .Site.Status "active"}}
+<section>
+  <h2>Mail-Fänger (Mailpit)</h2>
+  {{if .Site.Mailpit}}
+  <p>Verbunden. WordPress sendet an <span class="dom">mailpit</span>, Port <span class="dom">1025</span>, ohne Verschlüsselung und ohne Anmeldung (in WP Mail SMTP als „Andere SMTP“ eintragen). Die Mails erscheinen nur in Mailpit und gehen nicht hinaus.</p>
+  <p class="mut">Oberfläche auf dem Server: SSH-Tunnel <span class="dom">ssh -L 8025:127.0.0.1:8025 root@&lt;server&gt;</span>, dann <span class="dom">http://127.0.0.1:8025</span>.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/mailpit"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Trennen</button></form>
+  {{else}}
+  <p class="mut">Nur zum Testen. Der Container ist für alle verbundenen Sites derselbe, sie sehen darüber gegenseitig ihre Mails. Nicht für Sites mit echten Kunden.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/mailpit"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><button class="btn" type="submit">Verbinden</button></form>
+  {{end}}
+</section>
+{{end}}
 <section class="zone">
   <h2>Gefahrenbereich</h2>
   <details{{if .Error}} open{{end}}><summary>Site löschen</summary>

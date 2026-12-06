@@ -182,6 +182,20 @@ func (s *Server) siteRedis(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/sites/"+strconv.FormatInt(site.ID, 10), http.StatusSeeOther)
 }
 
+// siteMailpit connects or disconnects the shared mail catcher.
+func (s *Server) siteMailpit(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.site(w, r)
+	if !ok {
+		return
+	}
+	if err := s.sites.SetMailpit(r.Context(), site.ID, r.PostFormValue("on") == "1"); err != nil {
+		message, status := problemText(r, err)
+		s.renderSite(w, r, status, site, message)
+		return
+	}
+	http.Redirect(w, r, "/sites/"+strconv.FormatInt(site.ID, 10), http.StatusSeeOther)
+}
+
 // queued answers a request that put a job for the site into the queue.
 func (s *Server) queued(w http.ResponseWriter, r *http.Request, site sites.Site) func(int64, error) {
 	return func(job int64, err error) {

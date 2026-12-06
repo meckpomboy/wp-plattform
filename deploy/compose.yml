@@ -56,6 +56,24 @@ services:
       retries: 10
     logging: *logging
 
+  # Mail catcher for tests. The web interface is bound to localhost only (SSH
+  # tunnel); the SMTP port is not published and sites reach it after the panel has
+  # connected them to its network.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:8025:8025"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
   # Portainer controls the Docker socket and is therefore root equivalent.
   # It is bound to localhost only; use an SSH tunnel to reach it.
   portainer:
