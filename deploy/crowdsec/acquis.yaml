@@ -1,0 +1,5 @@
+# CrowdSec reads the access log of Caddy.
+filenames:
+  - /var/log/caddy/access.log
+labels:
+  type: caddy

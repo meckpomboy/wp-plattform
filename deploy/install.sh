@@ -215,11 +215,16 @@ for v in "${PHP_VERSIONS[@]}"; do
   docker build --pull --build-arg "PHP_VERSION=$v" -t "wpp-wordpress:php$v" "$SRC_DIR/wordpress"
 done
 
-log "Caddy, MariaDB, Portainer"
+log "Caddy, MariaDB, Portainer, CrowdSec"
 install -d -m 0755 "$APP_DIR" "$APP_DIR/caddy"
 install -m 0644 "$SRC_DIR/compose.yml" "$APP_DIR/compose.yml"
 install -m 0644 "$SRC_DIR/caddy/Caddyfile" "$APP_DIR/caddy/Caddyfile"
-docker compose -f "$APP_DIR/compose.yml" up -d --wait
+install -d -m 0755 "$APP_DIR/crowdsec"
+install -m 0644 "$SRC_DIR/crowdsec/acquis.yaml" "$APP_DIR/crowdsec/acquis.yaml"
+docker compose -f "$APP_DIR/compose.yml" up -d --wait caddy mariadb portainer
+# Only observes, so a problem here must not stop the installation.
+docker compose -f "$APP_DIR/compose.yml" up -d crowdsec || printf 'WARNING: CrowdSec did not start; see: docker logs crowdsec
+'
 # Adminer starts only on demand; fetching it now keeps the first click fast.
 docker pull -q adminer:5.5.1
 

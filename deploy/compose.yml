@@ -23,6 +23,23 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
+  # Detection only: there is no bouncer, so nothing gets blocked. Signals are not
+  # shared with the CrowdSec service (DISABLE_ONLINE_API) and no port is published.
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.2
+    container_name: crowdsec
+    restart: unless-stopped
+    environment:
+      COLLECTIONS: "crowdsecurity/linux crowdsecurity/caddy crowdsecurity/wordpress"
+      DISABLE_ONLINE_API: "true"
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./crowdsec/acquis.yaml:/etc/crowdsec/acquis.d/caddy.yaml:ro
+      - /var/log/wpp/caddy:/var/log/caddy:ro
+      - crowdsec_data:/var/lib/crowdsec/data
+      - crowdsec_config:/etc/crowdsec
+    logging: *logging
+
   mariadb:
     image: mariadb:11.8.10
     container_name: mariadb
@@ -62,3 +79,5 @@ volumes:
   caddy_config:
   mariadb_data:
   portainer_data:
+  crowdsec_data:
+  crowdsec_config:

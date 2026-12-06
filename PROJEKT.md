@@ -39,6 +39,7 @@ Online: https://claude.ai/artifact/T66G1jPWPPKtGbz24Qa2Yb
 | Backups | **restic** (nativ auf dem Host, per apt) | verschlüsselt, dedupliziert |
 | Docker-Steuerung | `docker`-CLI per `exec.Command` | weniger Abhängigkeiten als das SDK |
 | DB-Ansicht | **Adminer** (Container bei Bedarf) | |
+| Angriffserkennung | **CrowdSec 1.8**, ein Container | wertet das Caddy-Log aus, sperrt vorerst nichts (4.12) |
 | Container-Ansicht | **Portainer CE** (`lts`), nur 127.0.0.1:9443 | Einsicht und Fehlersuche per SSH-Tunnel |
 | Schutz | UFW, fail2ban, unattended-upgrades | |
 
@@ -81,7 +82,7 @@ restic ──► Storage Box (nachts, vor Updates, vor Live-Schalten)
 | DB-Dumps für Backups | `/var/lib/wpp/dumps/` (0700, Dumps 0600, nach dem Backup gelöscht) |
 | Caddy-Admin-Socket | `/run/wpp/caddy/admin.sock` (Verzeichnis 0700) |
 | Caddy-Access-Log | `/var/log/wpp/caddy/` (mit Rotation) |
-| Docker-Compose für die Basisdienste | `/opt/wpp/compose.yml` (Caddy, MariaDB, Portainer) |
+| Docker-Compose für die Basisdienste | `/opt/wpp/compose.yml` (Caddy, MariaDB, Portainer, CrowdSec) |
 | MariaDB-Root-Passwort | `/etc/wpp/mariadb_root.pass` (0600) |
 | Site-Container | `wp-<slug>`, Volume `wp-<slug>`, Netz `net-<slug>` |
 | Staging-Container | `wp-<slug>-stg`, Volume `wp-<slug>-stg`, Netz `net-<slug>-stg` |
@@ -142,6 +143,7 @@ restic ──► Storage Box (nachts, vor Updates, vor Live-Schalten)
     - Zertifikate werden als PEM neu kodiert geschrieben, der Dateiname stammt nur aus der validierten Domain.
 11. **Host-Härtung** durch das Installationsskript: UFW (22, 80, 443), SSH nur mit Schlüssel und ohne Root-Passwort, fail2ban (sshd und wp-login über das Caddy-Log), unattended-upgrades.
 12. **WP-Härtung** pro Vorlage (Standard: alles an): `DISALLOW_FILE_EDIT`, `DISABLE_WP_CRON` mit echtem Cron alle 5 Minuten (das Panel führt `wp cron event run --due-now` aus), PHP-Ausführung in `wp-content/uploads` gesperrt (Apache-Konfiguration im Image), Sicherheits-Header (HSTS, X-Frame-Options, Referrer-Policy). Der Login-Schutz für `wp-login.php` läuft **nur über fail2ban**: 5 POST-Anfragen in 10 Minuten pro IP führen zur Sperre. Caddy erkennt die Anfrage am normalisierten Pfad (auch kodiert geschrieben) und markiert sie im Access-Log mit `wpp_login`; fail2ban zählt nur diese Markierung.
+    - **CrowdSec (Stufe 1, nur beobachtend):** Container `crowdsec` liest das Caddy-Access-Log. Kein Bouncer, also keine Sperren; `DISABLE_ONLINE_API` ist gesetzt, es gehen keine Signale nach außen. Erst nach Auswertung auf dem Test-VPS folgt die Entscheidung über Sperren (Firewall-Bouncer), WAF (AppSec) und die Anzeige im Panel.
 13. **Panel-Header:** strikte CSP (`default-src 'self'; frame-ancestors 'none'`) und HSTS; keine Inline-Skripte oder Inline-Styles.
 14. **Sensible Aktionen** (Paket-Upload, WP-CLI-Befehle in Vorlagen, Site-Löschen, Restore, Live-Schalten, Dump-Download, WordPress-Benutzer anlegen, ändern oder löschen) verlangen erneut den TOTP-Code und werden in `audit_log` festgehalten.
 15. **Image-Updates:** `unattended-upgrades` patcht keine Container. Monatlich und bei Sicherheitsmeldungen läuft ein Wartungsjob: Images aktualisieren, `wpp-wordpress` neu bauen, Container nach einem Backup mit gleichem Volume neu erzeugen, bei Fehler zurück auf das alte Image. Das Panel zeigt das Image-Alter. Vor einem Panel-Update wird die Panel-DB gesichert.
