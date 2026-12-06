@@ -182,6 +182,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /pakete/suche", s.search)
 	mux.HandleFunc("GET /pakete/{id}", s.packageDetail)
 	mux.HandleFunc("POST /pakete/{id}/install", s.packageInstall)
+	mux.HandleFunc("POST /pakete/{id}/delete", s.libraryDelete)
 	mux.HandleFunc("GET /updates", s.updates)
 	mux.HandleFunc("POST /updates", s.confirmUpdates)
 	mux.HandleFunc("POST /updates/check", s.checkUpdates)

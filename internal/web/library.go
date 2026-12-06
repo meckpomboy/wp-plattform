@@ -78,6 +78,32 @@ func (s *Server) libraryUpload(w http.ResponseWriter, r *http.Request) {
 	s.libraryResult(w, r, err)
 }
 
+// libraryDelete needs a fresh TOTP code: it can destroy uploaded ZIP files.
+func (s *Server) libraryDelete(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.packageItem(w, r)
+	if !ok {
+		return
+	}
+	problem, status, err := s.totp(r, "package.delete", p.Slug)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if problem != "" {
+		s.renderPackage(w, r, status, p, problem)
+		return
+	}
+	var invalid packages.InputError
+	switch err := s.sites.Library.Delete(r.Context(), p.ID); {
+	case errors.As(err, &invalid):
+		s.renderPackage(w, r, http.StatusUnprocessableEntity, p, invalid.Error())
+	case err != nil:
+		s.fail(w, r, err)
+	default:
+		http.Redirect(w, r, "/pakete", http.StatusSeeOther)
+	}
+}
+
 func (s *Server) templateList(w http.ResponseWriter, r *http.Request) {
 	list, err := s.sites.Templates(r.Context())
 	if err != nil {

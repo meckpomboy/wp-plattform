@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -193,6 +194,56 @@ func (l *Library) Upload(ctx context.Context, r interface {
 		return info, err
 	}
 	return info, tx.Commit()
+}
+
+// Delete removes a package and its uploaded files from the library. Packages that
+// a template still contains stay, so no template silently loses a package.
+// Plugins and themes already installed on sites are not touched.
+func (l *Library) Delete(ctx context.Context, id int64) error {
+	var kind, source, slug string
+	err := l.DB.QueryRowContext(ctx, "SELECT kind, source, slug FROM packages WHERE id = ?", id).Scan(&kind, &source, &slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return InputError("Dieses Paket gibt es nicht mehr.")
+	}
+	if err != nil {
+		return err
+	}
+	rows, err := l.DB.QueryContext(ctx, "SELECT t.name FROM template_packages tp JOIN templates t ON t.id = tp.template_id WHERE tp.package_id = ? ORDER BY t.name", id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(names) > 0 {
+		return InputError("Das Paket steckt noch in den Vorlagen: " + strings.Join(names, ", ") + ". Bitte zuerst dort entfernen.")
+	}
+	tx, err := l.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, statement := range []string{"DELETE FROM package_versions WHERE package_id = ?", "DELETE FROM packages WHERE id = ?"} {
+		if _, err := tx.ExecContext(ctx, statement, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if source == Zip && slugRe.MatchString(slug) && (kind == Plugin || kind == Theme) {
+		return os.RemoveAll(filepath.Join(l.Dir, kind+"-"+slug))
+	}
+	return nil
 }
 
 // Open returns the file after verifying its checksum.

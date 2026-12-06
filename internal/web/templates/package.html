@@ -21,4 +21,15 @@
     <p class="mut">Vorher läuft ein Backup. Eine vorhandene Installation wird ersetzt.</p>
   </form>
 </section>
+<section class="zone">
+  <h2>Gefahrenbereich</h2>
+  <details{{if .Error}} open{{end}}><summary>Aus der Bibliothek löschen</summary>
+  <p>{{if eq .Package.Source "zip"}}Alle hochgeladenen Versionen werden gelöscht.{{else}}Der Eintrag wird entfernt.{{end}} Auf Sites bereits installierte Erweiterungen bleiben unverändert. Steckt das Paket in einer Vorlage, muss es dort zuerst entfernt werden.</p>
+  <form class="narrow" method="post" action="/pakete/{{.Package.ID}}/delete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="f"><label for="code">Code aus der Authenticator-App</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+    <button class="btn danger" type="submit">Endgültig löschen</button>
+  </form>
+  </details>
+</section>
 {{end}}

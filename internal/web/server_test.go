@@ -308,6 +308,28 @@ func TestLibraryAndTemplates(t *testing.T) {
 	e.expect(e.do("POST", "/vorlagen/new", origin, form), 422, "")
 }
 
+func TestLibraryDelete(t *testing.T) {
+	e := newEnv(t)
+	e.expect(e.do("POST", "/pakete/1/delete", origin, nil), 303, "/login")
+	e.passwordStep()
+	e.expect(e.do("POST", "/login/2fa", origin, url.Values{"csrf": {e.csrf("/login/2fa")}, "code": {e.code()}}), 303, "/")
+	e.expect(e.do("POST", "/pakete/1/delete", origin, nil), 403, "")
+	token := e.csrf("/pakete")
+	e.expect(e.do("POST", "/pakete", origin, url.Values{"csrf": {token}, "kind": {"plugin"}, "slug": {"contact-form-7"}}), 303, "/pakete")
+	e.now = e.now.Add(time.Minute)
+	e.expect(e.do("POST", "/pakete/2/delete", origin, url.Values{"csrf": {token}, "code": {"000000"}}), 401, "")
+	e.now = e.now.Add(time.Minute)
+	w := e.do("POST", "/pakete/1/delete", origin, url.Values{"csrf": {token}, "code": {e.code()}})
+	e.expect(w, 422, "")
+	if !strings.Contains(w.Body.String(), "steckt noch in den Vorlagen") {
+		t.Fatal("templates not named")
+	}
+	e.now = e.now.Add(time.Minute)
+	e.expect(e.do("POST", "/pakete/2/delete", origin, url.Values{"csrf": {token}, "code": {e.code()}}), 303, "/pakete")
+	e.expect(e.do("GET", "/pakete/2", "", nil), 404, "")
+	e.expect(e.do("POST", "/pakete/99/delete", origin, url.Values{"csrf": {token}}), 404, "")
+}
+
 func TestSearchAndUpdates(t *testing.T) {
 	e := newEnv(t)
 	e.expect(e.do("GET", "/pakete/suche?q=form", "", nil), 303, "/login")

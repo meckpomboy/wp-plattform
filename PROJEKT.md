@@ -223,6 +223,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - wordpress.org-Pakete per Slug eintragen. Beim Speichern prüft das Panel per wordpress.org-API, ob es den Slug gibt.
 - Pakete auf bestehenden Sites installieren und aktualisieren: Die ZIP wird über stdin (`docker exec -i -u www-data … tee`) nach `/tmp` im Container geschrieben, damit sie auf dem Host nur für root lesbar bleibt; dann folgt `wp plugin install /tmp/x.zip --force [--activate]` als `www-data`.
 - Ansicht „Genutzt in“: Vorlagen und Sites (Stand der letzten Update-Prüfung).
+- Löschen aus der Bibliothek (mit TOTP, in `audit_log`): nur wenn keine Vorlage das Paket enthält; bei eigenen ZIPs werden alle Versionen entfernt. Auf Sites installierte Erweiterungen bleiben unberührt.
 - wordpress.org lässt sich in der Bibliothek durchsuchen; die Abfrage macht das Panel, nicht der Browser.
 - Seite „Updates“: eine Zeile pro Paket über alle Sites, Auswahl, Bestätigung mit Versionen und Sites, dann ein Job je Site. Die Versionshistorie steht auf der Paketseite.
 - **Abnahme:** Eine hochgeladene ZIP lässt sich einer Vorlage zuordnen und landet beim Anlegen einer Site aktiviert dort. Eine neue Version lässt sich per Klick auf einer bestehenden Site einspielen.
