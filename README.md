@@ -80,6 +80,26 @@ cd wp-plattform && git pull
 cd deploy && sudo ./install.sh
 ```
 
+## Neuaufbau aus dem Backup
+
+Du brauchst den Zugang zum Backup-Ziel sowie die aufbewahrten Dateien `secret.key` und `restic.pass`. Zeige zuerst die DNS-Einträge für `<admin-domain>` und `db.<admin-domain>` auf den neuen Server.
+
+```bash
+# auf dem neuen Server, BEVOR install.sh läuft
+sudo install -d -m 0700 /etc/wpp
+sudo install -m 0600 secret.key restic.pass /etc/wpp/
+git clone https://github.com/meckpomboy/wp-plattform.git
+cd wp-plattform/deploy && sudo ./install.sh     # dasselbe Backup-Ziel angeben
+sudo systemctl stop wpp
+sudo wpp restore                                # zeigt das Datum der Sicherung und fragt nach
+sudo systemctl start wpp                        # Aufgabe „Server wiederherstellen“ im Panel verfolgen
+```
+
+Danach die DNS-Einträge der Sites auf den neuen Server zeigen lassen. Schlägt eine Site fehl: Ursache beheben, dann `sudo systemctl stop wpp && sudo wpp restore --sites && sudo systemctl start wpp`. Staging-Kopien werden nicht gesichert und müssen neu geklont werden.
+
+> [!CAUTION]
+> Der neue Server schreibt in dasselbe Backup-Ziel und räumt dort sonntags auf. Der alte darf dann nicht mehr dagegen laufen.
+
 ## Entwicklung
 
 Voraussetzung ist Go in der Version aus `go.mod`. Der Entwicklungsmodus braucht kein Docker und legt seine Daten in `.wpp-dev/` ab. Anmeldung und CSRF-Schutz bleiben auch hier aktiv.

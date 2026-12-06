@@ -84,6 +84,7 @@ func New(s *store.Store, box *crypto.Box, q *jobs.Queue, o Options) *Service {
 	q.Register(CopyJob, "Testkopie anlegen", svc.forSite(svc.copy))
 	q.Register(SecurityJob, "Sicherheit prüfen", svc.checkSecurity)
 	q.Register(BackupAllJob, "Backup aller Sites", svc.backupAll)
+	q.Register(RebuildJob, "Server wiederherstellen", svc.rebuild)
 	return svc
 }
 

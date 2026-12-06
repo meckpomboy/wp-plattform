@@ -246,7 +246,11 @@ func (s *Service) backupAll(ctx context.Context, r *jobs.Run) error {
 			failed = append(failed, site.Domain)
 		}
 	}
-	if err := r.Step(ctx, "Panel sichern", 30*time.Minute, s.panelSnapshot); err != nil {
+	// A new server before "wpp restore" has no sites. Its empty panel must not
+	// become the newest panel backup.
+	if len(all) == 0 {
+		r.Note("Noch keine Sites, das Panel wird nicht gesichert.")
+	} else if err := r.Step(ctx, "Panel sichern", 30*time.Minute, s.panelSnapshot); err != nil {
 		r.Note(err.Error())
 		failed = append(failed, "Panel")
 	}

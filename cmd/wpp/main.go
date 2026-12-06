@@ -37,7 +37,7 @@ import (
 
 var version = "dev" // set with -ldflags "-X main.version=..."
 
-const usage = "usage: wpp serve | wpp user add <name> | wpp migrate | wpp version"
+const usage = "usage: wpp serve | wpp user add <name> | wpp restore [--sites] | wpp migrate | wpp version"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -51,6 +51,10 @@ func run(args []string) error {
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println(version)
 		return nil
+	case len(args) == 1 && args[0] == "restore":
+		return restorePanel(false)
+	case len(args) == 2 && args[0] == "restore" && args[1] == "--sites":
+		return restorePanel(true)
 	case len(args) == 1 && (args[0] == "serve" || args[0] == "migrate"),
 		len(args) == 3 && args[0] == "user" && args[1] == "add":
 	default:
