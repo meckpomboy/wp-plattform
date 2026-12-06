@@ -68,6 +68,12 @@ func Config(s Settings, sites []Site) ([]byte, error) {
 				"handle":   []obj{{"handler": "static_response", "status_code": 403}},
 				"terminal": true,
 			},
+			// Marks login attempts for fail2ban. The matcher compares the decoded,
+			// cleaned and case-folded path, so other spellings count as well.
+			{
+				"match":  []obj{{"method": []string{"POST"}, "path": []string{"/wp-login.php", "/wp-login.php/*"}}},
+				"handle": []obj{{"handler": "log_append", "key": "wpp_login", "value": "yes"}},
+			},
 			{"handle": []obj{proxy("127.0.0.1:" + strconv.Itoa(site.Port))}},
 		}
 		if site.BasicHash != "" {

@@ -140,10 +140,11 @@ port = $ssh_port
 backend = systemd
 JAIL
 # WordPress logins are only limited here: 5 POSTs to wp-login.php in 10 minutes.
-# The pattern is tied to the field order of Caddy, so request data cannot fake an address.
+# Caddy marks a login attempt with "wpp_login" (internal/caddy). The address is tied to
+# the field order of Caddy, and quotes in request data are escaped, so neither can be faked.
 cat > /etc/fail2ban/filter.d/wpp-wplogin.conf <<'FILTER'
 [Definition]
-failregex = "request":\{"remote_ip":"[^"]*","remote_port":"\d*","client_ip":"<HOST>","proto":"[^"]*","method":"POST","host":"[^"]*","uri":"/+wp-login\.php
+failregex = "request":\{"remote_ip":"[^"]*","remote_port":"\d*","client_ip":"<HOST>","proto":"[^"]*",.*"wpp_login":"yes"
 datepattern = "ts":{EPOCH}
 FILTER
 cat >> /etc/fail2ban/jail.d/wpp.conf <<'JAIL'
