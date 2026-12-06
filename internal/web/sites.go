@@ -162,6 +162,26 @@ func (s *Server) siteCert(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// siteRedis switches the Redis object cache of a site on or off.
+func (s *Server) siteRedis(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.site(w, r)
+	if !ok {
+		return
+	}
+	var err error
+	if r.PostFormValue("on") == "1" {
+		err = s.sites.EnableRedis(r.Context(), site.ID)
+	} else {
+		err = s.sites.DisableRedis(r.Context(), site.ID)
+	}
+	if err != nil {
+		message, status := problemText(r, err)
+		s.renderSite(w, r, status, site, message)
+		return
+	}
+	http.Redirect(w, r, "/sites/"+strconv.FormatInt(site.ID, 10), http.StatusSeeOther)
+}
+
 // queued answers a request that put a job for the site into the queue.
 func (s *Server) queued(w http.ResponseWriter, r *http.Request, site sites.Site) func(int64, error) {
 	return func(job int64, err error) {

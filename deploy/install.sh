@@ -227,6 +227,8 @@ docker compose -f "$APP_DIR/compose.yml" up -d crowdsec || printf 'WARNING: Crow
 '
 # Adminer starts only on demand; fetching it now keeps the first click fast.
 docker pull -q adminer:5.5.1
+# Object cache of the sites; containers start with --pull never.
+docker pull -q redis:7.4-alpine
 
 log "Panel binary (built in a $GO_IMAGE container)"
 build_dir=$(mktemp -d)

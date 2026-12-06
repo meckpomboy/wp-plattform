@@ -348,7 +348,13 @@ func (s *Service) rebuildSite(ctx context.Context, r *jobs.Run, site Site, snaps
 		if err := s.startContainer(ctx, site); err != nil {
 			return err
 		}
-		return s.waitForConfig(ctx, site)
+		if err := s.waitForConfig(ctx, site); err != nil {
+			return err
+		}
+		if site.Redis {
+			return s.startRedis(ctx, site)
+		}
+		return nil
 	}); err != nil {
 		return err
 	}

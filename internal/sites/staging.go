@@ -310,6 +310,8 @@ func (s *Service) protect(ctx context.Context, staging Site) error {
 	for _, args := range [][]string{
 		{"config", "set", "DISABLE_WP_CRON", "true", "--raw"},
 		{"config", "set", "WP_ENVIRONMENT_TYPE", "staging"},
+		// A cloned wp-config.php points to a Redis host that does not exist here.
+		{"config", "set", "WP_REDIS_DISABLED", "true", "--raw"},
 		{"config", "shuffle-salts"},
 		{"option", "update", "blog_public", "0"},
 	} {

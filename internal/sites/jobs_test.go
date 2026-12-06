@@ -42,6 +42,9 @@ func (r *recorder) Run(ctx context.Context, c docker.Cmd) (string, error) {
 		}
 		return "[" + strings.Join(list, ",") + "]", nil
 	}
+	if strings.HasSuffix(strings.Join(c.Args, " "), "redis-cli ping") {
+		return "PONG\n", nil
+	}
 	if strings.Contains(strings.Join(c.Args, " "), " option get blog_public") {
 		return "1\n", nil
 	}

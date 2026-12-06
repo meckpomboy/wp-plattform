@@ -6,6 +6,7 @@
     <div><dt>Titel</dt><dd>{{.Site.Title}}</dd></div>
     <div><dt>PHP</dt><dd>{{.Site.PHPVersion}}</dd></div>
     <div><dt>Speicherlimit</dt><dd>{{.Site.MemLimit}} MB</dd></div>
+    {{if .Site.Redis}}<div><dt>Objektcache</dt><dd>Redis</dd></div>{{end}}
     <div><dt>Admin</dt><dd>{{.Site.AdminUser}}</dd></div>
     {{if not .CertUntil.IsZero}}<div><dt>Zertifikat gültig bis</dt><dd>{{.CertUntil.Format "02.01.2006"}}</dd></div>{{end}}
     {{if .Backups}}<div><dt>Letztes Backup</dt><dd>{{(index .Backups 0).Created.Format "02.01.2006, 15:04"}}</dd></div>{{end}}
@@ -81,6 +82,18 @@
   {{template "backuptable" .Backups}}
   {{else}}<p class="mut">Kein Backup-Ziel eingerichtet.</p>{{end}}
 </section>
+{{if and (eq .Site.Status "active") (not .Site.AuthHash)}}
+<section>
+  <h2>Objektcache (Redis)</h2>
+  {{if .Site.Redis}}
+  <p>Eingeschaltet: eigener Redis-Container im Netz der Site, bis 64 MB.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/redis"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Ausschalten</button></form>
+  {{else}}
+  <p class="mut">Startet einen eigenen Redis-Container und schaltet das Plugin Redis Object Cache ein.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/redis"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><button class="btn" type="submit">Einschalten</button></form>
+  {{end}}
+</section>
+{{end}}
 <section class="zone">
   <h2>Gefahrenbereich</h2>
   <details{{if .Error}} open{{end}}><summary>Site löschen</summary>

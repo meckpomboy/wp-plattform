@@ -243,6 +243,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 - Nach jedem Update über das Panel folgt ein Prüfaufruf (Startseite und `wp-login.php`; HTTP 5xx oder PHP-Fatal gilt als Fehler). Bei Fehler erscheint eine Warnung mit „Stand vor Update wiederherstellen“, ohne automatischen Rücksprung.
 - Automatische Minor-Updates von WordPress laufen ohne Vorab-Backup; sie sind nur durch das tägliche Backup abgesichert.
 
+- **Objektcache (Redis):** Schalter pro Site. Eigener Container `redis-<slug>` im Netz der Site (Alias `redis`, kein veröffentlichter Port, ohne Passwort, 64 MB mit `allkeys-lru`, ohne Persistenz, nicht im Backup). Einschalten installiert und aktiviert das Plugin Redis Object Cache, setzt `WP_REDIS_HOST` und `WP_REDIS_PREFIX` und führt `wp redis enable` aus; bei Fehler wird der Container wieder entfernt. Ausschalten: `wp redis disable`, Konstanten entfernen, Container löschen (das Plugin bleibt). Löschen und Neuaufbau einer Site behandeln den Container mit, Staging und Testkopien bekommen `WP_REDIS_DISABLED`.
 - **PHP-Version wechseln:** Backup, Container mit dem neuen Image und gleichem Volume neu erzeugen, Prüfaufruf, bei Fehler zurück auf die alte Version. Staging übernimmt beim Klonen die Version von Live und kann zum Testen abweichen.
 
 **WordPress-Benutzer (Tab „Benutzer“ pro Site, auch Staging)**
@@ -298,7 +299,7 @@ Migrationen liegen als nummerierte SQL-Dateien im Code (`embed`) und werden beim
 1. **Cloudflare (optional pro Domain):** API-Token, A-Record automatisch setzen, DNS-01-Challenge (Caddy-Build mit `caddy-dns/cloudflare` über xcaddy), echte Besucher-IP (`trusted_proxies` mit den Cloudflare-IP-Bereichen), optional UFW 80/443 nur für Cloudflare öffnen, Cache leeren nach Updates und Live-Schalten.
 2. **Monitoring:** Erreichbarkeit jede Minute, Zertifikate, Speicherplatz, RAM. Benachrichtigung per E-Mail oder Telegram.
 3. **Monatlicher Restore-Test:** ein Backup automatisch in einen Wegwerf-Container wiederherstellen und prüfen.
-4. **Redis-Objektcache** pro Site (eigener Redis-Container im Site-Netz).
+4. ~~Redis-Objektcache~~ umgesetzt, siehe 7.7.
 5. **Logs im Panel:** Zugriffe (Caddy), PHP-Fehler, Jobs.
 6. WooCommerce-sicheres Live-Schalten (Bestellungen und Kunden ausnehmen), Dateimanager, mehrere Benutzer und Rollen.
 

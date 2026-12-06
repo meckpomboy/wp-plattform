@@ -140,6 +140,7 @@ func (s *Service) create(ctx context.Context, r *jobs.Run, site Site, _ params) 
 func (s *Service) mustBeFree(ctx context.Context, site Site) error {
 	for _, args := range [][]string{
 		{"ps", "-a", "--filter", "name=^" + site.container() + "$", "--format", "{{.Names}}"},
+		{"ps", "-a", "--filter", "name=^" + site.redisContainer() + "$", "--format", "{{.Names}}"},
 		{"volume", "ls", "--filter", "name=^" + site.volume() + "$", "--format", "{{.Name}}"},
 		{"network", "ls", "--filter", "name=^" + site.network() + "$", "--format", "{{.Name}}"},
 	} {
@@ -318,6 +319,7 @@ func (s *Service) teardown(ctx context.Context, site Site) error {
 	}
 	for _, args := range [][]string{
 		{"rm", "-f", site.container()},
+		{"rm", "-f", site.redisContainer()},
 		{"volume", "rm", site.volume()},
 		{"network", "disconnect", "-f", site.network(), mariadb.Container},
 		{"network", "rm", site.network()},

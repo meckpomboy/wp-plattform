@@ -172,6 +172,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/{id}", s.siteDetail)
 	mux.HandleFunc("POST /sites/{id}/delete", s.siteDelete)
 	mux.HandleFunc("POST /sites/{id}/cert", s.siteCert)
+	mux.HandleFunc("POST /sites/{id}/redis", s.siteRedis)
 	mux.HandleFunc("GET /sites/{id}/software", s.software)
 	mux.HandleFunc("POST /sites/{id}/software", s.softwareAction)
 	mux.HandleFunc("GET /sites/{id}/users", s.users)
