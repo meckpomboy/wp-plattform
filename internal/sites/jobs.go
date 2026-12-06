@@ -106,6 +106,7 @@ func (s *Service) create(ctx context.Context, r *jobs.Run, site Site, _ params) 
 		{"WordPress-Container starten", 3 * time.Minute, func(ctx context.Context) error { return s.startContainer(ctx, site) }},
 		{"Auf wp-config.php warten", 2 * time.Minute, func(ctx context.Context) error { return s.waitForConfig(ctx, site) }},
 		{"WordPress installieren", 2 * time.Minute, func(ctx context.Context) error { return s.installWordPress(ctx, site, password) }},
+		{"PHP-Speicherlimits setzen", time.Minute, func(ctx context.Context) error { return s.setMemoryLimits(ctx, site) }},
 		{"Vorlage anwenden", 10 * time.Minute, func(ctx context.Context) error { return s.applyTemplate(ctx, r, site) }},
 		{"Caddy neu laden", time.Minute, func(ctx context.Context) error {
 			if err := s.setStatus(ctx, site.ID, Active); err != nil {
@@ -168,6 +169,16 @@ func (s *Service) dbPassword(ctx context.Context, site Site) (string, error) {
 	}
 	plain, err := s.box.Open(sealed, crypto.AAD("sites", "db_pass_enc", site.ID))
 	return string(plain), err
+}
+
+// setMemoryLimits writes the WordPress memory constants; php-limits.ini sets the PHP limit.
+func (s *Service) setMemoryLimits(ctx context.Context, site Site) error {
+	for _, kv := range [][2]string{{"WP_MEMORY_LIMIT", "256M"}, {"WP_MAX_MEMORY_LIMIT", "512M"}} {
+		if err := s.quietWP(ctx, site, "config", "set", kv[0], kv[1]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // startContainer passes the database password in a temporary env file, not as argument.

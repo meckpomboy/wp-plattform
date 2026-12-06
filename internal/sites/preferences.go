@@ -48,7 +48,7 @@ func (p Preferences) validate() error {
 // Preferences returns the saved settings or the defaults.
 func (s *Service) Preferences(ctx context.Context) (Preferences, error) {
 	p := Preferences{ACMEEmail: s.Caddy.ACMEEmail, ACMEStaging: s.Caddy.ACMEStaging,
-		BackupHour: 3, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 6, MemLimit: 512}
+		BackupHour: 3, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 6, MemLimit: 1024}
 	var raw []byte
 	err := s.db.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?", preferencesKey).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
