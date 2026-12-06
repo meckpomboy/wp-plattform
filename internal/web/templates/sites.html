@@ -1,4 +1,5 @@
 {{define "content"}}
 <div class="actions"><h1>Sites</h1><a class="btn p" href="/sites/new">+ Neue Site</a></div>
+<nav class="pills" aria-label="Sites filtern">{{range .Filters}}<a href="/sites{{if .Key}}?filter={{.Key}}{{end}}"{{if .Current}} aria-current="true"{{end}}>{{.Label}} ({{.Count}})</a>{{end}}</nav>
 <section>{{template "sitetable" .Sites}}</section>
 {{end}}

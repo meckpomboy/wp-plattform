@@ -1,11 +1,27 @@
 {{define "content"}}
-<h1>Übersicht</h1>
+<div class="actions"><h1>Übersicht</h1><a class="btn p" href="/sites/new">+ Neue Site</a></div>
+{{with .Overview}}
+<ul class="kpis">
+  <li><a class="kpi" href="/sites"><span class="kpi-label">Sites laufen</span><span class="kpi-num">{{.Running}} <span class="mut">/ {{.Total}}</span></span>{{if .Failed}}<span class="tag bad">{{.Failed}} fehlgeschlagen</span>{{end}}</a></li>
+  <li><a class="kpi" href="/updates"><span class="kpi-label">Updates verfügbar</span><span class="kpi-num">{{.Updates}}</span>{{if .Updates}}<span class="tag warn">Sites: {{.UpdateSites}}</span>{{end}}</a></li>
+  <li><a class="kpi" href="/sicherheit"><span class="kpi-label">Bekannte Lücken</span><span class="kpi-num">{{.Vulns}}</span>{{if .Critical}}<span class="tag bad">{{.Critical}} kritisch</span>{{end}}{{if not .HasAPIKey}}<span class="tag warn">nicht geprüft</span>{{end}}</a></li>
+  <li><a class="kpi" href="/backups"><span class="kpi-label">Letztes Backup</span><span class="kpi-num">{{if .LastBackup.IsZero}}–{{else}}{{.LastBackup.Format "15:04"}}{{end}}</span>{{if .BackupErrors}}<span class="tag warn">Fehler: {{.BackupErrors}}</span>{{else if not .LastBackup.IsZero}}<span class="tag done">{{.LastBackup.Format "02.01."}}</span>{{end}}</a></li>
+  <li><a class="kpi" href="/ssl"><span class="kpi-label">Zertifikate mit Warnung</span><span class="kpi-num">{{.Certs}}</span></a></li>
+</ul>
 <section>
-  <div class="actions"><h2>Sites</h2><a href="/sites/new">+ Neue Site</a></div>
+  <h2>Zu erledigen</h2>
+  {{if .Todos}}<ul class="todo">{{range .Todos}}<li><span class="tag {{.Class}}">{{.Label}}</span><span class="what">{{.Text}}</span><a class="btn" href="{{.Link}}">Ansehen</a></li>{{end}}</ul>
+  {{else}}<p class="mut">Nichts zu tun.</p>{{end}}
+</section>
+{{end}}
+<div class="grid">
+<section>
+  <div class="actions"><h2>Sites</h2><a href="/sites">Alle anzeigen</a></div>
   {{template "sitetable" .Sites}}
 </section>
 <section>
-  <h2>Letzte Aufgaben</h2>
+  <div class="actions"><h2>Letzte Aufgaben</h2><a href="/jobs">Alle anzeigen</a></div>
   {{template "jobtable" .Jobs}}
 </section>
+</div>
 {{end}}

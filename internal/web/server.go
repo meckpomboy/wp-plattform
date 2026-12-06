@@ -35,20 +35,22 @@ const maxBody = 64 << 10 // the upload route has its own limit
 // NavItem is one entry of the main navigation.
 type NavItem struct {
 	Path, Title string
+	Icon        string // symbol id in the layout sprite
 	Separator   bool
+	Tab         bool // also in the bottom bar on phones
 }
 
 var nav = []NavItem{
-	{Path: "/", Title: "Übersicht"},
-	{Path: "/sites", Title: "Sites"},
-	{Path: "/updates", Title: "Updates"},
-	{Path: "/jobs", Title: "Aufgaben"},
-	{Path: "/vorlagen", Title: "Vorlagen", Separator: true},
-	{Path: "/pakete", Title: "Paket-Bibliothek"},
-	{Path: "/ssl", Title: "SSL-Zertifikate"},
-	{Path: "/backups", Title: "Backups"},
-	{Path: "/sicherheit", Title: "Sicherheit"},
-	{Path: "/einstellungen", Title: "Einstellungen"},
+	{Path: "/", Title: "Übersicht", Icon: "home", Tab: true},
+	{Path: "/sites", Title: "Sites", Icon: "sites", Tab: true},
+	{Path: "/updates", Title: "Updates", Icon: "update", Tab: true},
+	{Path: "/jobs", Title: "Aufgaben", Icon: "jobs"},
+	{Path: "/vorlagen", Title: "Vorlagen", Icon: "tpl", Separator: true},
+	{Path: "/pakete", Title: "Paket-Bibliothek", Icon: "box"},
+	{Path: "/ssl", Title: "SSL-Zertifikate", Icon: "lock"},
+	{Path: "/backups", Title: "Backups", Icon: "backup"},
+	{Path: "/sicherheit", Title: "Sicherheit", Icon: "shield", Tab: true},
+	{Path: "/einstellungen", Title: "Einstellungen", Icon: "gear"},
 }
 
 type page struct {
@@ -104,6 +106,11 @@ type page struct {
 	Database       sites.Database
 	AdminerEnabled bool
 	Notices        []string
+
+	Overview  *sites.Overview
+	Filters   []siteFilter
+	Badges    map[string]int // counters in the navigation, by path
+	CertUntil time.Time
 
 	Staging, Live *sites.Site
 	JobID         int64
@@ -415,6 +422,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.CSRF = sess.CSRF
 		if sess.MFADone {
 			p.User, p.Nav, p.Path, p.Section = sess.Username, nav, r.URL.Path, r.URL.Path
+			p.Badges = s.badges(r.Context())
 			for _, section := range []string{"/jobs", "/sites", "/vorlagen", "/pakete", "/updates", "/ssl", "/sicherheit", "/einstellungen"} {
 				if strings.HasPrefix(p.Path, section+"/") {
 					p.Section = section

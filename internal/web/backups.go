@@ -20,7 +20,12 @@ func (s *Server) backupList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "backups", page{Title: "Backups", Backups: list, Sites: all,
+	prefs, err := s.sites.Preferences(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "backups", page{Title: "Backups", Backups: list, Sites: all, Preferences: prefs,
 		BackupsEnabled: s.sites.BackupsEnabled()})
 }
 

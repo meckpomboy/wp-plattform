@@ -1,9 +1,9 @@
 {{define "jobtable"}}
 {{if .}}
 <table>
-  <thead><tr><th scope="col">Nr.</th><th scope="col">Aufgabe</th><th scope="col">Status</th><th scope="col">Angelegt</th></tr></thead>
+  <thead><tr><th scope="col" class="opt">Nr.</th><th scope="col">Aufgabe</th><th scope="col">Status</th><th scope="col">Angelegt</th></tr></thead>
   <tbody>
-  {{range .}}<tr><td>#{{.ID}}</td><td><a href="/jobs/{{.ID}}">{{.Title}}</a></td><td><span class="tag {{.Class}}">{{.State}}</span></td><td>{{.Started}}</td></tr>
+  {{range .}}<tr><td class="opt">#{{.ID}}</td><td><a href="/jobs/{{.ID}}">{{.Title}}</a></td><td><span class="tag {{.Class}}">{{.State}}</span></td><td>{{.Started}}</td></tr>
   {{end}}</tbody>
 </table>
 {{else}}

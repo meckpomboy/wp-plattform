@@ -4,7 +4,7 @@ Schlanke, selbst gehostete Hosting-Verwaltung nach dem Bedienungsvorbild von Ple
 
 Leitlinien: **benutzerfreundlich, zuverlässig, sicher, wenig bewegliche Teile.**
 
-Visueller Entwurf (klickbar, Beispieldaten): `docs/entwurf.html` im Browser öffnen.
+Visueller Entwurf (klickbar, Beispieldaten): `docs/entwurf.html` im Browser öffnen. Das umgesetzte Aussehen zeigt `docs/design-v2.html`: hell und dunkel mit Umschalter, einklappbare Navigation, auf dem Handy untere Leiste, per Web-App-Manifest auf den Startbildschirm (ohne Offline-Betrieb).
 Online: https://claude.ai/artifact/T66G1jPWPPKtGbz24Qa2Yb
 
 ---

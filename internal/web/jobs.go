@@ -50,6 +50,10 @@ func (s *Server) recent(w http.ResponseWriter, r *http.Request, limit int, name,
 			s.fail(w, r, err)
 			return
 		}
+		if p.Overview, err = s.sites.Overview(r.Context(), p.Sites); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	s.render(w, r, http.StatusOK, name, p)
 }

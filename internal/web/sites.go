@@ -16,7 +16,8 @@ func (s *Server) siteList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "sites", page{Title: "Sites", Sites: list})
+	list, filters := filterSites(list, r.URL.Query().Get("filter"))
+	s.render(w, r, http.StatusOK, "sites", page{Title: "Sites", Sites: list, Filters: filters})
 }
 
 func (s *Server) siteForm(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +114,8 @@ func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, 
 		live = &parent
 	}
 	s.render(w, r, status, "site", page{Title: site.Domain, Site: &site, Busy: busy, Error: problem, Staging: staging, Live: live,
-		Backups: backups, BackupsEnabled: s.sites.BackupsEnabled()})
+		Backups: backups, BackupsEnabled: s.sites.BackupsEnabled(),
+		CertUntil: s.sites.CertUntil(r.Context(), site.Domain)})
 }
 
 func (s *Server) siteDetail(w http.ResponseWriter, r *http.Request) {

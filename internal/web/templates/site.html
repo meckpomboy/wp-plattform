@@ -1,6 +1,16 @@
 {{define "content"}}
 <div class="actions"><h1 class="dom">{{.Site.Domain}}</h1>{{if eq .Site.Status "active"}}<a class="btn" href="https://{{.Site.Domain}}/wp-admin/" target="_blank" rel="noopener noreferrer">WP-Admin öffnen</a>{{end}}</div>
-<p>{{template "sitestate" .Site}} · <span class="mut">{{.Site.Title}} · PHP {{.Site.PHPVersion}} · {{.Site.MemLimit}} MB · Admin {{.Site.AdminUser}}</span></p>
+<section>
+  <h2>Status {{template "sitestate" .Site}}</h2>
+  <dl class="facts">
+    <div><dt>Titel</dt><dd>{{.Site.Title}}</dd></div>
+    <div><dt>PHP</dt><dd>{{.Site.PHPVersion}}</dd></div>
+    <div><dt>Speicherlimit</dt><dd>{{.Site.MemLimit}} MB</dd></div>
+    <div><dt>Admin</dt><dd>{{.Site.AdminUser}}</dd></div>
+    {{if not .CertUntil.IsZero}}<div><dt>Zertifikat gültig bis</dt><dd>{{.CertUntil.Format "02.01.2006"}}</dd></div>{{end}}
+    {{if .Backups}}<div><dt>Letztes Backup</dt><dd>{{(index .Backups 0).Created.Format "02.01.2006, 15:04"}}</dd></div>{{end}}
+  </dl>
+</section>
 {{if eq .Site.Status "active"}}{{template "sitetabs" .}}{{end}}
 {{if .Error}}<p class="alert bad" role="alert">{{.Error}}</p>{{end}}
 {{if .Site.UpdateBackup}}<p class="alert bad">Nach der letzten Änderung hat die Site nicht richtig geantwortet. <a href="/sites/{{.Site.ID}}/restore/{{.Site.UpdateBackup}}">Stand vor Update wiederherstellen</a></p>{{end}}
@@ -71,8 +81,9 @@
   {{template "backuptable" .Backups}}
   {{else}}<p class="mut">Kein Backup-Ziel eingerichtet.</p>{{end}}
 </section>
-<section>
-  <h2>Site löschen</h2>
+<section class="zone">
+  <h2>Gefahrenbereich</h2>
+  <details{{if .Error}} open{{end}}><summary>Site löschen</summary>
   {{if .Staging}}<p><b>Die Staging-Kopie wird mitgelöscht.</b></p>{{end}}
   <p>Container, Dateien, Datenbank und Route werden entfernt. {{if .BackupsEnabled}}Backups bleiben 30 Tage im Ziel.{{else}}<b>Es gibt kein Backup-Ziel: Das lässt sich nicht rückgängig machen.</b>{{end}}</p>
   <form class="narrow" method="post" action="/sites/{{.Site.ID}}/delete">
@@ -82,6 +93,7 @@
     {{if and .BackupsEnabled (eq .Site.Status "active")}}<div class="f"><label class="check"><input type="checkbox" name="backup" value="1" checked> vorher ein letztes Backup erstellen</label></div>{{end}}
     <button class="btn danger" type="submit">Endgültig löschen</button>
   </form>
+  </details>
 </section>
 {{end}}
 {{end}}

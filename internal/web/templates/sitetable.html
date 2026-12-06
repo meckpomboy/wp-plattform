@@ -14,6 +14,6 @@
 {{- if eq .Status "failed"}}<span class="tag bad">Fehlgeschlagen</span>
 {{- else if eq .Status "creating"}}<span class="tag running">Wird angelegt</span>
 {{- else if eq .Status "deleting"}}<span class="tag running">Wird gelöscht</span>
-{{- else if .CertError}}<span class="tag bad">Zertifikat prüfen</span>
+{{- else if .CertError}}<span class="tag warn">Zertifikat prüfen</span>
 {{- else}}<span class="tag done">Läuft</span>{{end -}}
 {{end}}
