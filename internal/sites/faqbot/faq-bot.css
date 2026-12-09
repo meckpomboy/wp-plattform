@@ -1,0 +1,25 @@
+.wppfaq, .wppfaq * { box-sizing: border-box; }
+.wppfaq { position: fixed; right: 20px; bottom: 20px; z-index: 99990; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; }
+.wppfaq [hidden] { display: none !important; }
+.wppfaq-toggle { display: block; margin-left: auto; padding: 12px 20px; border: 0; border-radius: 999px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.wppfaq-panel { display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 100px)); margin-bottom: 12px; background: #fff; border: 1px solid #d5d5d5; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); overflow: hidden; }
+.wppfaq-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); }
+.wppfaq-head h2 { margin: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; }
+.wppfaq-close { width: 32px; height: 32px; border: 0; background: transparent; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.wppfaq-log { flex: 1 1 auto; min-height: 0; padding: 12px; overflow-y: auto; background: #f6f6f6; }
+.wppfaq-msg { max-width: 88%; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.wppfaq-msg p { margin: 0 0 6px; }
+.wppfaq-msg p:last-child { margin-bottom: 0; }
+.wppfaq-bot { background: #fff; border: 1px solid #e0e0e0; }
+.wppfaq-user { margin-left: auto; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); }
+.wppfaq-msg a { color: inherit; text-decoration: underline; }
+.wppfaq-links a { display: block; margin-top: 4px; }
+.wppfaq-chips { display: flex; flex-direction: column; gap: 6px; max-height: 32%; padding: 10px 12px; overflow-y: auto; border-top: 1px solid #e0e0e0; }
+.wppfaq-suggest { display: flex; flex-direction: column; gap: 6px; }
+.wppfaq-chip { padding: 7px 12px; border: 1px solid var(--wppfaq-accent); border-radius: 999px; background: #fff; color: #1a1a1a; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.wppfaq-chip:hover { background: #f0f0f0; }
+.wppfaq-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #e0e0e0; }
+.wppfaq-form input { flex: 1 1 auto; min-width: 0; padding: 9px 10px; border: 1px solid #8a8a8a; border-radius: 8px; font: inherit; color: #1a1a1a; background: #fff; }
+.wppfaq-form button { padding: 9px 14px; border: 0; border-radius: 8px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.wppfaq button:focus-visible, .wppfaq input:focus-visible, .wppfaq a:focus-visible { outline: 3px solid #111; outline-offset: 2px; box-shadow: 0 0 0 5px #fff; }
+@media (max-width: 480px) { .wppfaq { right: 12px; bottom: 12px; } }

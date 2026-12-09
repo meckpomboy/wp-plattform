@@ -94,6 +94,20 @@
   {{end}}
 </section>
 {{end}}
+{{if and (eq .Site.Status "active") (not .Site.AuthHash)}}
+<section>
+  <h2>FAQ-Bot</h2>
+  {{if .Site.FAQBot}}
+  <p>Eingeschaltet. Fragen, Antworten und Kontaktdaten pflegt der Kunde im <a href="https://{{.Site.Domain}}/wp-admin/edit.php?post_type=wpp_faq" target="_blank" rel="noopener noreferrer">wp-admin unter „FAQ-Bot“</a>. Der Bot erscheint, sobald eine Frage veröffentlicht ist.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/faqbot"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><button class="btn" type="submit">Plugin aktualisieren</button></form>
+  <form method="post" action="/sites/{{.Site.ID}}/faqbot"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn" type="submit">Ausschalten</button></form>
+  <p class="mut">Ausschalten entfernt nur das Plugin. Die Fragen bleiben in WordPress gespeichert.</p>
+  {{else}}
+  <p class="mut">Antwortet auf vorbereitete Fragen und verweist sonst an den Kundendienst. Ohne KI, ohne externe Dienste, es wird nichts gespeichert. Die Beispielfragen sind Entwürfe, bis der Kunde sie veröffentlicht.</p>
+  <form method="post" action="/sites/{{.Site.ID}}/faqbot"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><button class="btn" type="submit">Einschalten</button></form>
+  {{end}}
+</section>
+{{end}}
 {{if eq .Site.Status "active"}}
 <section>
   <h2>Mail-Fänger (Mailpit)</h2>

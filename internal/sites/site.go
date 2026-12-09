@@ -70,6 +70,7 @@ type Site struct {
 	SystemCron   bool
 	Redis        bool   // own Redis container for the object cache
 	Mailpit      bool   // shared mail catcher is connected to the network
+	FAQBot       bool   // FAQ bot plugin is installed
 	Parent       int64  // live site of a staging copy, 0 otherwise
 	AuthHash     string // Basic-Auth of a staging copy
 }
@@ -185,7 +186,7 @@ type querier interface {
 // query selects sites; where is a constant SQL clause.
 func query(ctx context.Context, q querier, where string, args ...any) ([]Site, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, slug, domain, www, title, port, status, admin_user, admin_email, mem_limit, php_version, cert_error, job_id, backup_error, update_backup, template_id, system_cron, parent_id, auth_hash, redis, mailpit
+		`SELECT id, slug, domain, www, title, port, status, admin_user, admin_email, mem_limit, php_version, cert_error, job_id, backup_error, update_backup, template_id, system_cron, parent_id, auth_hash, redis, mailpit, faqbot
 		 FROM sites `+where+` ORDER BY domain`, args...)
 	if err != nil {
 		return nil, err
@@ -195,7 +196,7 @@ func query(ctx context.Context, q querier, where string, args ...any) ([]Site, e
 	for rows.Next() {
 		var s Site
 		if err := rows.Scan(&s.ID, &s.Slug, &s.Domain, &s.WWW, &s.Title, &s.Port, &s.Status, &s.AdminUser,
-			&s.AdminEmail, &s.MemLimit, &s.PHPVersion, &s.CertError, &s.JobID, &s.BackupError, &s.UpdateBackup, &s.TemplateID, &s.SystemCron, &s.Parent, &s.AuthHash, &s.Redis, &s.Mailpit); err != nil {
+			&s.AdminEmail, &s.MemLimit, &s.PHPVersion, &s.CertError, &s.JobID, &s.BackupError, &s.UpdateBackup, &s.TemplateID, &s.SystemCron, &s.Parent, &s.AuthHash, &s.Redis, &s.Mailpit, &s.FAQBot); err != nil {
 			return nil, err
 		}
 		all = append(all, s)
