@@ -1,25 +1,64 @@
 .wppfaq, .wppfaq * { box-sizing: border-box; }
-.wppfaq { position: fixed; right: 20px; bottom: 20px; z-index: 99990; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; }
+.wppfaq { position: fixed; right: 20px; bottom: 20px; z-index: 99990; display: flex; flex-direction: column; align-items: flex-end; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; }
 .wppfaq [hidden] { display: none !important; }
-.wppfaq-toggle { display: block; margin-left: auto; padding: 12px 20px; border: 0; border-radius: 999px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
-.wppfaq-panel { display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 100px)); margin-bottom: 12px; background: #fff; border: 1px solid #d5d5d5; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); overflow: hidden; }
-.wppfaq-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); }
-.wppfaq-head h2 { margin: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; }
-.wppfaq-close { width: 32px; height: 32px; border: 0; background: transparent; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
-.wppfaq-log { flex: 1 1 auto; min-height: 0; padding: 12px; overflow-y: auto; background: #f6f6f6; }
-.wppfaq-msg { max-width: 88%; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; overflow-wrap: anywhere; }
+
+.wppfaq-avatar { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--wppfaq-accent); overflow: hidden; }
+.wppfaq-avatar svg { width: 30px; height: 30px; }
+.wppfaq-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.wppfaq-toggle { position: relative; display: flex; align-items: center; gap: 10px; padding: 7px 20px 7px 7px; border: 0; border-radius: 999px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+.wppfaq-toggle:hover { filter: brightness(1.08); }
+.wppfaq-dot { position: absolute; top: 6px; left: 41px; width: 13px; height: 13px; border: 2px solid #fff; border-radius: 50%; background: #1fa65a; }
+.wppfaq-open .wppfaq-toggle { padding-right: 16px; }
+
+.wppfaq-teaser { position: relative; max-width: 260px; margin-bottom: 12px; padding: 11px 14px; border-radius: 14px; background: #fff; color: #1a1a1a; box-shadow: 0 4px 18px rgba(0,0,0,.25); cursor: pointer; }
+.wppfaq-teaser strong { display: block; font-size: 14px; color: var(--wppfaq-accent); }
+.wppfaq-teaser span { display: block; font-size: 15px; }
+.wppfaq-teaser::after { content: ""; position: absolute; right: 34px; bottom: -7px; width: 14px; height: 14px; background: #fff; transform: rotate(45deg); }
+
+.wppfaq-panel { display: flex; flex-direction: column; width: min(390px, calc(100vw - 32px)); height: min(580px, calc(100vh - 110px)); margin-bottom: 12px; background: #fff; border: 1px solid #d5d5d5; border-radius: 16px; box-shadow: 0 10px 36px rgba(0,0,0,.3); overflow: hidden; }
+.wppfaq-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); }
+.wppfaq-who { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.wppfaq-who h2 { margin: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; }
+.wppfaq-who span { font-size: 13px; opacity: .9; }
+.wppfaq-close { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+.wppfaq-close:hover { background: rgba(255,255,255,.2); }
+
+.wppfaq-log { flex: 1 1 auto; min-height: 0; padding: 14px 12px 6px; overflow-y: auto; background: #f4f4f5; }
+.wppfaq-row { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 10px; }
+.wppfaq-row-user { justify-content: flex-end; }
+.wppfaq-row .wppfaq-avatar { width: 30px; height: 30px; border: 1px solid #e0e0e0; }
+.wppfaq-row .wppfaq-avatar svg { width: 20px; height: 20px; }
+.wppfaq-msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; overflow-wrap: anywhere; }
 .wppfaq-msg p { margin: 0 0 6px; }
 .wppfaq-msg p:last-child { margin-bottom: 0; }
-.wppfaq-bot { background: #fff; border: 1px solid #e0e0e0; }
-.wppfaq-user { margin-left: auto; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); }
+.wppfaq-bot { border-bottom-left-radius: 4px; background: #fff; border: 1px solid #e0e0e0; }
+.wppfaq-user { border-bottom-right-radius: 4px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); }
 .wppfaq-msg a { color: inherit; text-decoration: underline; }
-.wppfaq-links a { display: block; margin-top: 4px; }
-.wppfaq-chips { display: flex; flex-direction: column; gap: 6px; max-height: 32%; padding: 10px 12px; overflow-y: auto; border-top: 1px solid #e0e0e0; }
-.wppfaq-suggest { display: flex; flex-direction: column; gap: 6px; }
-.wppfaq-chip { padding: 7px 12px; border: 1px solid var(--wppfaq-accent); border-radius: 999px; background: #fff; color: #1a1a1a; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.wppfaq-links a { display: block; margin-top: 4px; font-weight: 600; }
+
+.wppfaq-typing { display: flex; gap: 4px; padding: 13px 14px; }
+.wppfaq-typing i { width: 7px; height: 7px; border-radius: 50%; background: #8a8a8a; animation: wppfaq-bounce 1s infinite ease-in-out; }
+.wppfaq-typing i:nth-child(2) { animation-delay: .15s; }
+.wppfaq-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes wppfaq-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+.wppfaq-chips { display: flex; flex-direction: column; gap: 6px; max-height: 34%; padding: 8px 12px 10px; overflow-y: auto; border-top: 1px solid #e0e0e0; background: #fff; }
+.wppfaq-chips-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5a5a5a; }
+.wppfaq-suggest { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.wppfaq-chip { padding: 8px 13px; border: 1.5px solid var(--wppfaq-accent); border-radius: 999px; background: #fff; color: #1a1a1a; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .wppfaq-chip:hover { background: #f0f0f0; }
-.wppfaq-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #e0e0e0; }
-.wppfaq-form input { flex: 1 1 auto; min-width: 0; padding: 9px 10px; border: 1px solid #8a8a8a; border-radius: 8px; font: inherit; color: #1a1a1a; background: #fff; }
-.wppfaq-form button { padding: 9px 14px; border: 0; border-radius: 8px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); font: inherit; font-weight: 600; cursor: pointer; }
-.wppfaq button:focus-visible, .wppfaq input:focus-visible, .wppfaq a:focus-visible { outline: 3px solid #111; outline-offset: 2px; box-shadow: 0 0 0 5px #fff; }
+
+.wppfaq-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #e0e0e0; background: #fff; }
+.wppfaq-form input { flex: 1 1 auto; min-width: 0; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 10px; font: inherit; color: #1a1a1a; background: #fff; }
+.wppfaq-form button { padding: 10px 16px; border: 0; border-radius: 10px; background: var(--wppfaq-accent); color: var(--wppfaq-on-accent); font: inherit; font-weight: 700; cursor: pointer; }
+
+.wppfaq button:focus-visible, .wppfaq input:focus-visible, .wppfaq a:focus-visible, .wppfaq-teaser:focus-visible { outline: 3px solid #111; outline-offset: 2px; box-shadow: 0 0 0 5px #fff; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.wppfaq-toggle::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 var(--wppfaq-accent); animation: wppfaq-pulse 2.6s ease-out 1.5s 3; pointer-events: none; }
+	.wppfaq-teaser { animation: wppfaq-pop .25s ease-out; }
+}
+@keyframes wppfaq-pulse { 0% { box-shadow: 0 0 0 0 var(--wppfaq-accent); opacity: .7; } 100% { box-shadow: 0 0 0 16px var(--wppfaq-accent); opacity: 0; } }
+@keyframes wppfaq-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 480px) { .wppfaq { right: 12px; bottom: 12px; } }

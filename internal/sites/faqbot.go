@@ -24,7 +24,7 @@ const (
 )
 
 // FAQBotVersion is shown in the panel; keep it equal to WPPFAQ_VERSION in the plugin.
-const FAQBotVersion = "1.0.0"
+const FAQBotVersion = "1.1.0"
 
 // faqTargets maps the embedded files to their place in the container.
 var faqTargets = [][2]string{

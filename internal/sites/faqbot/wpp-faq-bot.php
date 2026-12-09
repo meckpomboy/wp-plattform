@@ -2,18 +2,21 @@
 /**
  * Plugin Name: FAQ-Bot
  * Description: Antwortet auf vorbereitete Fragen und verweist sonst an den Kundendienst. Kommt ohne KI und ohne externe Dienste aus. Wird vom Hosting-Panel ein- und ausgeschaltet.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if (!defined('ABSPATH')) {
 	exit;
 }
 
-const WPPFAQ_VERSION = '1.0.0';
+const WPPFAQ_VERSION = '1.1.0';
 
 function wppfaq_defaults() {
 	return array(
 		'enabled'      => 1,
+		'name'         => 'Assistent',
+		'avatar'       => '',
+		'teaser'       => 'Haben Sie eine Frage? Ich helfe gern.',
 		'label'        => 'Fragen?',
 		'title'        => 'Häufige Fragen',
 		'greeting'     => 'Hallo! Wählen Sie eine Frage oder tippen Sie ein Stichwort ein.',
@@ -40,6 +43,9 @@ function wppfaq_sanitize($in) {
 	};
 	return array(
 		'enabled'      => empty($in['enabled']) ? 0 : 1,
+		'name'         => $text('name'),
+		'avatar'       => esc_url_raw(isset($in['avatar']) ? $in['avatar'] : '', array('http', 'https')),
+		'teaser'       => isset($in['teaser']) ? sanitize_text_field($in['teaser']) : '',
 		'label'        => $text('label'),
 		'title'        => $text('title'),
 		'greeting'     => $text('greeting'),
@@ -189,6 +195,9 @@ function wppfaq_settings_page() {
 	settings_fields('wppfaq');
 	echo '<table class="form-table" role="presentation">';
 	echo '<tr><th scope="row">Bot anzeigen</th><td><label><input type="checkbox" name="wppfaq_options[enabled]" value="1"' . checked(!empty($o['enabled']), true, false) . '> Auf der Website einblenden</label></td></tr>';
+	wppfaq_field('Name des Assistenten', 'name', $o, 'Steht im Kopf des Fensters und in der Sprechblase, z. B. „Lena“ oder „Steini“.');
+	wppfaq_field('Bild des Assistenten', 'avatar', $o, 'Adresse eines Bildes aus der Mediathek (quadratisch, ab 120 Pixel). Leer lassen für das kleine Gesicht.', 'url');
+	wppfaq_field('Sprechblase', 'teaser', $o, 'Erscheint einmal pro Seitenaufruf nach wenigen Sekunden neben dem Knopf. Leer lassen, um sie auszuschalten.');
 	wppfaq_field('Text des Knopfs', 'label', $o);
 	wppfaq_field('Überschrift', 'title', $o);
 	wppfaq_area('Begrüßung', 'greeting', $o);
@@ -249,6 +258,9 @@ add_action('wp_footer', function () {
 	}
 	$data = array(
 		'options' => array(
+			'name'     => $o['name'],
+			'avatar'   => $o['avatar'],
+			'teaser'   => $o['teaser'],
 			'label'    => $o['label'],
 			'title'    => $o['title'],
 			'greeting' => $o['greeting'],

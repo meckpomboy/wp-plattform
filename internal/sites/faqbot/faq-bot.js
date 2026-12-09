@@ -80,6 +80,34 @@
 		return e;
 	}
 
+	var SVG = 'http://www.w3.org/2000/svg';
+	function svg(tag, attrs) {
+		var e = document.createElementNS(SVG, tag);
+		Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+		return e;
+	}
+
+	// A round picture: the image of the owner, or a small friendly face.
+	function avatar(url) {
+		var a = el('span', 'wppfaq-avatar');
+		a.setAttribute('aria-hidden', 'true');
+		if (/^https?:\/\//i.test(url || '')) {
+			var img = el('img');
+			img.src = url; img.alt = ''; img.loading = 'lazy';
+			a.appendChild(img);
+			return a;
+		}
+		var s = svg('svg', { viewBox: '0 0 40 40', focusable: 'false' });
+		s.appendChild(svg('line', { x1: 20, y1: 5, x2: 20, y2: 10, stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+		s.appendChild(svg('circle', { cx: 20, cy: 5, r: 2.4, fill: 'currentColor' }));
+		s.appendChild(svg('rect', { x: 7, y: 10, width: 26, height: 22, rx: 9, fill: 'currentColor' }));
+		s.appendChild(svg('circle', { cx: 15, cy: 20, r: 2.6, fill: '#fff' }));
+		s.appendChild(svg('circle', { cx: 25, cy: 20, r: 2.6, fill: '#fff' }));
+		s.appendChild(svg('path', { d: 'M14.5 26 Q20 30.5 25.5 26', stroke: '#fff', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }));
+		a.appendChild(s);
+		return a;
+	}
+
 	// Text with line breaks; web addresses become links. Built with the DOM, never as HTML.
 	function richText(text) {
 		var box = el('div');
@@ -107,25 +135,43 @@
 		var o = data.options || {}, items = data.items || [];
 		if (!items.length) { return; }
 		var prepared = prepare(items);
+		var name = o.name || 'Assistent';
+		var calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 		var host = el('div', 'wppfaq');
 		host.style.setProperty('--wppfaq-accent', /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#1d4ed8');
 		host.style.setProperty('--wppfaq-on-accent', readable(o.color));
 
-		var toggle = el('button', 'wppfaq-toggle', o.label || 'Fragen?');
+		var toggle = el('button', 'wppfaq-toggle');
 		toggle.type = 'button';
 		toggle.setAttribute('aria-expanded', 'false');
 		toggle.setAttribute('aria-controls', 'wppfaq-panel');
+		toggle.appendChild(avatar(o.avatar));
+		toggle.appendChild(el('span', 'wppfaq-toggle-text', o.label || 'Fragen?'));
+		toggle.appendChild(el('span', 'wppfaq-dot'));
+
+		var teaser = null;
+		if (o.teaser) {
+			teaser = el('div', 'wppfaq-teaser');
+			teaser.setAttribute('aria-hidden', 'true');
+			teaser.appendChild(el('strong', '', name));
+			teaser.appendChild(el('span', '', o.teaser));
+			teaser.hidden = true;
+		}
 
 		var panel = el('section', 'wppfaq-panel');
 		panel.id = 'wppfaq-panel';
 		panel.hidden = true;
 		panel.setAttribute('role', 'dialog');
-		panel.setAttribute('aria-label', o.title || 'Häufige Fragen');
+		panel.setAttribute('aria-label', name + ': ' + (o.title || 'Häufige Fragen'));
 
 		var head = el('div', 'wppfaq-head');
-		head.appendChild(el('h2', '', o.title || 'Häufige Fragen'));
-		var close = el('button', 'wppfaq-close', '\u00d7');
+		head.appendChild(avatar(o.avatar));
+		var who = el('div', 'wppfaq-who');
+		who.appendChild(el('h2', '', name));
+		who.appendChild(el('span', '', o.title || 'Häufige Fragen'));
+		head.appendChild(who);
+		var close = el('button', 'wppfaq-close', '×');
 		close.type = 'button';
 		close.setAttribute('aria-label', 'Schließen');
 		head.appendChild(close);
@@ -151,32 +197,49 @@
 		panel.appendChild(log);
 		panel.appendChild(chips);
 		panel.appendChild(form);
+		if (teaser) { host.appendChild(teaser); }
 		host.appendChild(panel);
 		host.appendChild(toggle);
 
-		function bubble(kind) {
+		function bottom() { log.scrollTop = log.scrollHeight; }
+
+		function row(kind) {
+			var r = el('div', 'wppfaq-row wppfaq-row-' + kind);
+			if (kind === 'bot') { r.appendChild(avatar(o.avatar)); }
 			var b = el('div', 'wppfaq-msg wppfaq-' + kind);
-			log.appendChild(b);
-			log.scrollTop = log.scrollHeight;
+			r.appendChild(b);
+			log.appendChild(r);
+			bottom();
 			return b;
 		}
 
-		function question(item) {
-			bubble('user').textContent = item.q;
-			var b = bubble('bot');
-			b.appendChild(richText(item.a));
-			log.scrollTop = log.scrollHeight;
+		// The answer comes after a short pause with three dots, unless motion is unwanted.
+		function reply(fill) {
+			if (calm) { fill(row('bot')); bottom(); return; }
+			var typing = row('bot');
+			typing.classList.add('wppfaq-typing');
+			typing.parentNode.setAttribute('aria-hidden', 'true');
+			for (var i = 0; i < 3; i++) { typing.appendChild(el('i')); }
+			setTimeout(function () {
+				typing.parentNode.parentNode.removeChild(typing.parentNode);
+				fill(row('bot'));
+				bottom();
+			}, 450);
+		}
+
+		function ask(item) {
+			row('user').textContent = item.q;
+			reply(function (b) { b.appendChild(richText(item.a)); });
 		}
 
 		function chip(item, into) {
 			var c = el('button', 'wppfaq-chip', item.q);
 			c.type = 'button';
-			c.addEventListener('click', function () { question(item); });
+			c.addEventListener('click', function () { ask(item); });
 			into.appendChild(c);
 		}
 
-		function contact() {
-			var b = bubble('bot');
+		function contact(b) {
 			b.appendChild(el('p', '', o.contact || 'Bitte wenden Sie sich an unseren Kundendienst.'));
 			var links = el('p', 'wppfaq-links');
 			function add(href, text) {
@@ -186,48 +249,50 @@
 			}
 			if (o.phone) { add('tel:' + String(o.phone).replace(/[^0-9+]/g, ''), o.phone); }
 			if (o.email) { add('mailto:' + o.email, o.email); }
-			if (/^https?:\/\//i.test(o.url || '')) {
-				var a = el('a', '', 'Kontaktseite');
-				a.href = o.url;
-				links.appendChild(a);
-			}
+			if (/^https?:\/\//i.test(o.url || '')) { add(o.url, 'Kontaktseite'); }
 			if (links.childNodes.length) { b.appendChild(links); }
-			log.scrollTop = log.scrollHeight;
 		}
 
-		bubble('bot').appendChild(el('p', '', o.greeting || 'Wählen Sie eine Frage.'));
+		row('bot').appendChild(el('p', '', o.greeting || 'Wählen Sie eine Frage.'));
+		chips.appendChild(el('div', 'wppfaq-chips-title', 'Häufige Fragen'));
 		items.forEach(function (item) { chip(item, chips); });
 
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
 			var text = input.value.trim();
 			if (!text) { return; }
-			bubble('user').textContent = text;
+			row('user').textContent = text;
 			input.value = '';
 			var r = match(prepared, text);
-			if (r.kind === 'answer') {
-				var b = bubble('bot');
-				b.appendChild(richText(r.item.a));
-			} else if (r.kind === 'suggest') {
-				var s = bubble('bot');
-				s.appendChild(el('p', '', 'Meinen Sie eine dieser Fragen?'));
-				var box = el('div', 'wppfaq-suggest');
-				r.items.forEach(function (item) { chip(item, box); });
-				s.appendChild(box);
-			} else {
-				contact();
-			}
-			log.scrollTop = log.scrollHeight;
+			reply(function (b) {
+				if (r.kind === 'answer') {
+					b.appendChild(richText(r.item.a));
+				} else if (r.kind === 'suggest') {
+					b.appendChild(el('p', '', 'Meinen Sie eine dieser Fragen?'));
+					var box = el('div', 'wppfaq-suggest');
+					r.items.forEach(function (item) { chip(item, box); });
+					b.appendChild(box);
+				} else {
+					contact(b);
+				}
+			});
 		});
 
+		var hideTeaser = function () { if (teaser) { teaser.hidden = true; } };
 		function setOpen(open) {
 			panel.hidden = !open;
 			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-			if (open) { input.focus(); } else { toggle.focus(); }
+			host.classList.toggle('wppfaq-open', open);
+			if (open) { hideTeaser(); input.focus(); } else { toggle.focus(); }
 		}
 		toggle.addEventListener('click', function () { setOpen(panel.hidden); });
 		close.addEventListener('click', function () { setOpen(false); });
 		panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { setOpen(false); } });
+		if (teaser) {
+			teaser.addEventListener('click', function () { setOpen(true); });
+			// Once per page view, never while the panel is open.
+			setTimeout(function () { if (panel.hidden) { teaser.hidden = false; setTimeout(hideTeaser, 12000); } }, 3500);
+		}
 
 		document.body.appendChild(host);
 	}
